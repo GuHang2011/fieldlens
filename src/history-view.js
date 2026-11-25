@@ -93,6 +93,7 @@ export function renderHistoryPage(
   const invalidDates = () => incompleteDates() || !!(extra.from && extra.to && extra.from > extra.to);
   const actionRecords = () => invalidDates() ? [] : filtered().filter((r) => !selected.size || selected.has(r.id));
   const dialog = main.querySelector("#record-dialog");
+  let inspectionDialog;
   main.querySelector(".record-list-controls").insertAdjacentHTML(
     "beforebegin",
     '<p id="records-update" class="record-update" role="status" hidden>记录已在其他标签页更新，列表已同步。当前筛选和仍在范围内的勾选已保留。</p>',
@@ -189,7 +190,7 @@ export function renderHistoryPage(
         else if (key === "mode") mode = "all";
         else if (key === "review") review = "all";
         else extra[key] = key === "task" ? "all" : "";
-        syncFilters();
+        syncFilters(key);
         page = 1;
         refresh();
         (activeFilters.querySelector("button") || main.querySelector("#record-query")).focus();
@@ -484,12 +485,17 @@ export function renderHistoryPage(
     page = 1;
     refresh();
   };
-  function syncFilters() {
-    main.querySelector("#record-query").value = query;
-    main.querySelector("#record-mode").value = mode;
-    main.querySelector("#record-review").value = review;
-    main.querySelector("#filter-from").value = extra.from;
-    main.querySelector("#filter-to").value = extra.to;
+  function syncFilters(changedKey) {
+    if (!changedKey || changedKey === "query")
+      main.querySelector("#record-query").value = query;
+    if (!changedKey || changedKey === "mode")
+      main.querySelector("#record-mode").value = mode;
+    if (!changedKey || changedKey === "review")
+      main.querySelector("#record-review").value = review;
+    if (!changedKey || changedKey === "from")
+      main.querySelector("#filter-from").value = extra.from;
+    if (!changedKey || changedKey === "to")
+      main.querySelector("#filter-to").value = extra.to;
   }
   function resetFilters() {
     selected.clear();
@@ -520,9 +526,12 @@ export function renderHistoryPage(
   main.querySelector("#previous-page").onclick = () => changePage(-1);
   main.querySelector("#next-page").onclick = () => changePage(1);
   main.querySelector("#export-records").onclick = () => downloadCSV(actionRecords());
-  main.querySelector("#compare-records").onclick = () =>
-    openComparison(actionRecords());
-  main.querySelector("#report-records").onclick = () => openReport(actionRecords(), { selected: selected.size > 0 });
+  main.querySelector("#compare-records").onclick = () => {
+    inspectionDialog = openComparison(actionRecords());
+  };
+  main.querySelector("#report-records").onclick = () => {
+    inspectionDialog = openReport(actionRecords(), { selected: selected.size > 0 });
+  };
   main.querySelector("#clear").onclick = () => {
     if (
       confirm("清空此浏览器的全部检测记录和复查安排？建议先导出全部备份。") &&
@@ -585,6 +594,8 @@ export function renderHistoryPage(
   refresh();
   return () => {
     disposeAssistant();
+    inspectionDialog?.close();
+    inspectionDialog?.remove();
     clearInterval(timer);
     window.removeEventListener("fieldlens:records-changed", syncRecords);
   };

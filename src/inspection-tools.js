@@ -114,6 +114,7 @@ export function openComparison(records) {
   body.querySelectorAll("select").forEach((el) => (el.onchange = refresh));
   refresh();
   dialog.showModal();
+  return dialog;
 }
 
 export function reportHTML(records) {
@@ -134,7 +135,7 @@ export function reportHTML(records) {
                     const review = r.regionReviews?.find(
                       (v) => v.key === keys[i],
                     );
-                    return `<tr><td>#${i + 1} ${esc(d.label)}</td><td>${(d.confidence * 100).toFixed(1)}%</td><td>${d.box.map((v) => v.toFixed(3)).join(", ")}</td><td>${REVIEW_LABELS[review?.status || "pending"]}<br/>${esc(review?.note || "")}</td></tr>`;
+                    return `<tr><td>#${i + 1} ${esc(d.label)}</td><td>${(d.confidence * 100).toFixed(1)}%</td><td>${d.box.map((v) => v.toFixed(3)).join(", ")}</td><td class="report-region-review">${REVIEW_LABELS[review?.status || "pending"]}<br/>${esc(review?.note || "")}</td></tr>`;
                   })
                   .join("") ||
                 '<tr><td colspan="4">该阈值下未检出区域，不能据此判断作物健康。</td></tr>'
@@ -158,4 +159,5 @@ export function openReport(records, { selected = false } = {}) {
   };
   dialog.querySelector("#print-report").onclick = () => window.print();
   dialog.showModal();
+  return dialog;
 }

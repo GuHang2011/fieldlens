@@ -162,6 +162,9 @@
   padding: 8px;
   border: 1px solid #dcdfe6;
 }
+.report-paper .report-region-review {
+  white-space: pre-wrap;
+}
 .report-paper h1 {
   font-size: 22px;
 }

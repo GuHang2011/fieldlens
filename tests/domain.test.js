@@ -9,6 +9,8 @@ import {
   normalizeRecord,
   filterRecords,
   recordsCSV,
+  parseBackup,
+  mergeBackup,
 } from "../src/domain.js";
 
 test("threshold boundary and empty detections are handled", () => {
@@ -79,6 +81,24 @@ test("record validation rejects invalid provenance and dimensions are optional",
     normalizeRecord(record({ notes: "a".repeat(2000) })).notes.length,
     1000,
   );
+});
+
+test("backup validation rejects control-character IDs without changing valid Unicode IDs", () => {
+  const controls = [...Array.from({ length: 32 }, (_, code) => code), 127];
+  const invalid = controls.map((code) => record({ id: `import${String.fromCharCode(code)}record` }));
+  const valid = record({ id: '记录-🌾-&<>"\'é', name: "可恢复记录.png" });
+  const existing = [normalizeRecord(record())];
+  const before = JSON.stringify(existing);
+  const entries = parseBackup(JSON.stringify({
+    application: "禾镜 FieldLens", schemaVersion: 1, records: [...invalid, valid],
+  }), existing);
+  assert.ok(entries.slice(0, controls.length).every((entry) => entry.kind === "invalid"));
+  assert.equal(entries.at(-1).kind, "new");
+  assert.equal(entries.at(-1).record.id, valid.id);
+  const merged = mergeBackup(existing, entries, { [controls.length]: "add" });
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].id, valid.id);
+  assert.equal(JSON.stringify(existing), before);
 });
 
 test("history search combines source, review state and case-insensitive terms", () => {

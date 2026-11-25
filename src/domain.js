@@ -76,6 +76,7 @@ export function normalizeRecord(r) {
     typeof r.id !== "string" ||
     !r.id ||
     r.id.length > 100 ||
+    /[\u0000-\u001f\u007f]/.test(r.id) ||
     typeof r.name !== "string" ||
     !r.name ||
     r.name.length > 255 ||

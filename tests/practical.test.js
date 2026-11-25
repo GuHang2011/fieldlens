@@ -77,7 +77,7 @@ test("a maximum-size legal backup remains restorable after UTF-8 encoding and JS
     key, status: "keep", note: "\u0000".repeat(300),
   }));
   const original = Array.from({ length: 30 }, (_, index) => normalizeRecord(record({
-    id: String(index).padEnd(100, "\u0000"),
+    id: String(index).padEnd(100, "界"),
     name: "\u0000".repeat(255),
     model: "\u0000".repeat(200),
     notes: "\u0000".repeat(1000),
