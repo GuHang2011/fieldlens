@@ -63,6 +63,7 @@ export function attachBackup(main, { getRecords, persist, toast, refresh }) {
   );
   const dialog = main.querySelector("#backup-dialog"),
     input = main.querySelector("#backup-file");
+  let importSequence = 0;
   main.querySelector("#backup-export").onclick = () =>
     downloadBlob(
       new Blob([JSON.stringify(backupFor(getRecords()), null, 2)], {
@@ -75,10 +76,13 @@ export function attachBackup(main, { getRecords, persist, toast, refresh }) {
     const file = input.files[0];
     input.value = "";
     if (!file) return;
+    const request = ++importSequence;
+    const current = () =>
+      request === importSequence && dialog.isConnected && main.contains(dialog);
     try {
       if (file.size > BACKUP_MAX_BYTES) throw Error("备份文件不能超过 64 MiB");
       const text = await file.text();
-      if (!main.contains(dialog)) return;
+      if (!current()) return;
       const baseline = JSON.stringify(getRecords());
       const entries = parseBackup(text, getRecords());
       const labels = {
@@ -149,7 +153,7 @@ export function attachBackup(main, { getRecords, persist, toast, refresh }) {
       preview();
       dialog.showModal();
     } catch (error) {
-      toast(error.message);
+      if (current()) toast(error.message);
     }
   };
 }
