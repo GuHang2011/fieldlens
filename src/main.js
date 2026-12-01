@@ -116,6 +116,7 @@ const state = {
   height: null,
   notes: "",
   sample: newSample(),
+  sampleDraft: null,
   resultId: "",
   resultAt: "",
   elapsedMs: null,
@@ -144,7 +145,7 @@ function shell() {
       <button data-view="about">${icon("info")}<span>项目说明</span></button>
     </nav>
     <a class="source-link" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">GitHub 仓库 ${icon("arrow")}</a>
-    <div class="sidebar-footer">FieldLens <span>v1.9.10</span></div>
+    <div class="sidebar-footer">FieldLens <span>v1.9.11</span></div>
   </aside>
   <div class="main-shell"><header class="topbar"><div class="breadcrumb" aria-label="当前位置"><span id="breadcrumb-group">检测管理</span><span aria-hidden="true">/</span><strong id="breadcrumb">图像检测</strong></div><div class="topbar-actions">${themeControl("ui-theme")}<button class="text-button" id="onboarding-open">操作引导</button>${demoActive ? '<span class="account-label demo-account-label">免登录演示</span>' : `<a class="account-label" href="#login">${escape(access.label())}</a>${access.user ? '<button class="text-button" id="logout">退出</button>' : '<a class="text-button" href="#login">登录</a>'}`} <span class="local-badge">${apiEnabled ? "本地运行" : "在线演示"}</span></div></header><main id="main"></main><footer class="page-footer">禾镜 FieldLens · 作物视觉巡检工作台</footer></div>
   <div id="toast" role="status" class="toast" hidden></div>`;
@@ -321,6 +322,10 @@ function renderWorkspace(main) {
   <div class="range-heading"><label for="threshold">置信度阈值</label><output id="threshold-output">${Math.round(state.threshold * 100)}%</output></div><input id="threshold" type="range" min="10" max="99" value="${Math.round(state.threshold * 100)}" ${state.busy ? "disabled" : ""}/><div class="range-labels"><span>10%</span><span>99%</span></div><p class="field-help">低于阈值的结果不显示。模型检测调整参数后需重新运行。</p><button class="button primary" id="detect" ${action.disabled ? "disabled" : ""}>${icon("scan")} ${action.label}</button>${state.busy ? '<button class="text-button" id="cancel-detection">取消等待</button>' : state.mode === "model" && state.status !== "ready" ? '<a class="setup-link" href="#guide">查看环境配置与模型接入步骤</a>' : ""}<p class="error" id="error" role="alert" ${state.error ? "" : "hidden"}>${escape(state.error)}</p></div></section>
   <section class="panel results"><div class="panel-heading"><h2><span class="step-index">03</span> 检测结果</h2><span class="badge" id="result-count"></span></div><div id="results-summary" class="results-summary" hidden></div><div id="results-body"></div><div id="workspace-next" class="workspace-next" role="status" hidden></div><div class="record-draft"><label for="inspection-note">记录备注（可选）</label><textarea id="inspection-note" maxlength="1000" rows="2" placeholder="采集地点、样本编号或待复核事项">${escape(state.notes)}</textarea></div><div class="results-footer export-options"><button id="export-image" class="button outlined">导出标注图</button><button id="export-csv" class="button outlined">CSV</button><button id="export" class="button outlined">${icon("download")} 导出 JSON</button><button id="save" class="button primary">保存记录</button></div></section></aside></div>
   <p class="workspace-note">检测结果仅供参考，请结合实际情况复核。</p>`;
+  // Native partial dates have an empty value; keep their editor to retain
+  // unfinished segments across redraws and workspace navigation.
+  if (state.sampleDraft)
+    main.querySelector(".sample-details").replaceWith(state.sampleDraft);
   const welcome = main.querySelector(".guide-welcome");
   if (welcome) main.querySelector(".workspace-grid").insertAdjacentElement("afterend", welcome);
   main
@@ -329,12 +334,17 @@ function renderWorkspace(main) {
   main.querySelectorAll("[data-sample]").forEach(
     (input) =>
       (input.oninput = () => {
+        if (input.dataset.sample !== "collectedAt")
+          state.sample = { ...state.sample, [input.dataset.sample]: input.value };
         try {
           state.sample = readSample(main, state.sample);
-          renderResults();
+          state.sampleDraft = null;
         } catch (error) {
+          if (main.querySelector('[data-sample="collectedAt"]').validity.badInput)
+            state.sampleDraft = main.querySelector(".sample-details");
           toast(error.message);
         }
+        renderResults();
       }),
   );
   document.querySelector("#sample-top").onclick = useSample;
@@ -545,6 +555,7 @@ function renderResults() {
       if (!confirm("重新读取会替换当前工作台中的样本信息和备注，尚未保存的内容将丢失。继续吗？")) return;
       state.notes = saved.notes;
       state.sample = normalizeSample(saved.sample);
+      state.sampleDraft = null;
       state.workspaceConflicts = state.workspaceConflicts.filter((id) => id !== saved.id);
       render();
     };
@@ -578,6 +589,7 @@ function useSample() {
     height: 680,
     notes: "",
     sample: newSample(),
+    sampleDraft: null,
     elapsedMs: null,
     resultId: crypto.randomUUID(),
     workspaceConflicts: [],
@@ -605,6 +617,7 @@ function clearImage(renderView = true) {
     height: null,
     notes: "",
     sample: newSample(),
+    sampleDraft: null,
     detections: [],
     completed: false,
     loading: false,
@@ -730,6 +743,7 @@ async function acceptFile(file) {
       height: probe.naturalHeight,
       notes: "",
       sample: newSample(),
+      sampleDraft: null,
       resultId: "",
       workspaceConflicts: [],
       resultAt: "",
@@ -922,6 +936,7 @@ function trackWorkspaceChanges(workspace, latest) {
 }
 function sameWorkspaceFields(record) {
   return (
+    !state.sampleDraft &&
     record.notes === state.notes.trim() &&
     JSON.stringify(normalizeSample(record.sample)) ===
       JSON.stringify(normalizeSample(state.sample))
@@ -959,6 +974,7 @@ function persistRecords(records) {
     if (
       previous &&
       updated &&
+      !state.sampleDraft &&
       JSON.stringify(normalizeSample(state.sample)) ===
         JSON.stringify(normalizeSample(previous.sample))
     )
@@ -976,6 +992,7 @@ function persistRecords(records) {
 function readWorkspaceSample() {
   try {
     state.sample = readSample(document.querySelector("#main"), state.sample);
+    state.sampleDraft = null;
     return true;
   } catch (error) {
     const details = document.querySelector(".sample-details");
@@ -1032,7 +1049,7 @@ $env:FIELDLENS_MODEL = 'D:\models\crop-detect.pt'
 
 function renderAbout(main) {
   main.innerHTML = `<section class="page-heading"><div><h1>项目说明</h1><p>功能说明、运行方式与开源许可。</p></div></section>
-  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.9.10</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
+  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.9.11</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
 }
 
 let toastTimer;

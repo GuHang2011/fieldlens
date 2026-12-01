@@ -74,7 +74,7 @@
   .screen-controls .theme-control {
     min-width: 0;
   }
-  .screen-controls .theme-switcher > button {
+  :root[data-ui-theme] .screen-controls .theme-switcher > button {
     min-height: 38px;
     color: #b5d8f2;
   }
