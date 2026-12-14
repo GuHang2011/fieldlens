@@ -1,8 +1,12 @@
 # 农业专业型界面
 
-版本 1.9.3，2026-11-11（Asia/Shanghai）。农业专业型设计始于 1.9.0。
+版本 1.10.0，2026-12-14。
 
-[产品首页](https://guhang2011.github.io/fieldlens/?v=1.9.3) · [直接体验检测](https://guhang2011.github.io/fieldlens/?demo=1&v=1.9.3#workspace)
+[产品首页](https://guhang2011.github.io/fieldlens/?v=1.10.0) · [直接体验检测](https://guhang2011.github.io/fieldlens/?demo=1&v=1.10.0#workspace)
+
+## 1.10.0 田间巡检工作台
+
+首页把文字和照片分开排版，标题使用系统宋体，表格与表单沿用系统无衬线字体。窄屏先展示操作入口，再显示田间照片。四种主题都保留复核、复查与逾期的文字标识。详见[新版截图和验证记录](RELEASE_1.10.0.md)。
 
 ## 1.9.3 字体、内容与手机布局
 
