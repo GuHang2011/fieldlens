@@ -4,7 +4,7 @@ import {
   readScreenPreferences,
   saveScreenPreferences,
 } from "./appearance.js";
-import { localDay, matchesTask } from "./domain.js";
+import { compareFollowUp, localDay, matchesTask } from "./domain.js";
 const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -46,7 +46,7 @@ export function summarizeRecords(
     demo: filtered.filter((r) => r.mode === "demo").length,
     regions: filtered.reduce((sum, r) => sum + r.detections.length, 0),
     pending: filtered.filter((r) => !r.reviewed).length,
-    tasks: filtered.filter((r) => matchesTask(r.followUp, "pending")),
+    tasks: filtered.filter((r) => matchesTask(r.followUp, "pending")).sort(compareFollowUp),
     overdue: filtered.filter((r) =>
       matchesTask(r.followUp, "overdue", localDay(now)),
     ).length,
@@ -123,7 +123,7 @@ export function renderDashboard(
           "",
         )}</div>${!data.total ? '<div class="screen-empty-banner">当前范围没有记录。先完成检测并保存，或调整来源和日期范围。<a href="#workspace">前往图像检测 →</a></div>' : ""}<div class="screen-grid"><section class="screen-panel screen-trend"><h2>每日巡检记录 <small>${days} 天</small></h2><div class="trend-chart" role="img" aria-label="每日记录趋势，蓝色为模型记录，金色为演示记录"><div class="trend-bars">${data.timeline.map((d, i) => `<div class="trend-day"><span class="trend-count">${d.demo + d.model || ""}</span><div class="trend-stack" title="${d.date}：模型 ${d.model}，演示 ${d.demo}"><i class="bar-demo" style="height:${(d.demo / max) * 100}%"></i><i class="bar-model" style="height:${(d.model / max) * 100}%"></i></div><span>${days === 7 || i % 5 === 0 || i === days - 1 ? d.date.slice(5) : ""}</span></div>`).join("")}</div></div><details class="trend-values" ${expanded ? "open" : ""}><summary>查看每日明细</summary><table><thead><tr><th>日期</th><th>模型记录</th><th>演示记录</th></tr></thead><tbody>${data.timeline.map((d) => `<tr><td>${d.date}</td><td>${d.model}</td><td>${d.demo}</td></tr>`).join("")}</tbody></table></details></section><section class="screen-panel screen-labels"><h2>区域类别 <small>按检测区域计数</small></h2>${bars(data.labels, "个")}</section><section class="screen-panel screen-plots"><h2>地块巡检 <small>按记录计数</small></h2>${bars(data.plots, "条")}</section><section class="screen-panel screen-tasks"><h2>复查待办 <a href="#history?task=pending">查看全部 →</a></h2>${
         data.tasks.length
-          ? `<ul>${data.tasks
+          ? `${data.tasks.length > 5 ? '<p class="screen-task-note">按计划日期显示前 5 条</p>' : ""}<ul>${data.tasks
               .slice(0, 5)
               .map(
                 (r) =>

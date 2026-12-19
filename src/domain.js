@@ -136,6 +136,9 @@ export function filterRecords(
       sample.crop,
       sample.plot,
       sample.batch,
+      r.followUp?.reason,
+      r.followUp?.note,
+      ...(r.regionReviews || []).map((review) => review.note),
       ...r.detections.map((d) => d.label),
     ]
       .join(" ")
@@ -279,6 +282,16 @@ export function matchesTask(task, filter, today = localDay()) {
   if (filter === "overdue")
     return task.status === "pending" && !!task.dueDate && task.dueDate < today;
   return task.status === filter;
+}
+// Dated pending tasks come first, then unscheduled tasks, then other records.
+export function compareFollowUp(a, b) {
+  const first = a.followUp;
+  const second = b.followUp;
+  if (first?.status !== "pending") return second?.status === "pending" ? 1 : 0;
+  if (second?.status !== "pending") return -1;
+  if (!first.dueDate) return second.dueDate ? 1 : 0;
+  if (!second.dueDate) return -1;
+  return first.dueDate.localeCompare(second.dueDate);
 }
 export function taskLabel(task, today = localDay()) {
   if (!task) return "未安排";

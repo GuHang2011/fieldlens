@@ -39,12 +39,12 @@ export function renderHome(main, { apiEnabled, enterDemo }) {
       .join("")}</nav>
     <section class="home-workspace home-section" id="home-features" tabindex="-1" aria-labelledby="home-workspace-title">
       <div class="home-section-heading"><div><p class="home-eyebrow">工作流程</p><h2 id="home-workspace-title">如何记录一次巡检</h2></div><div><p>先核对图片上的标注，填写地块、批次和观察备注。保存后，在检测记录中逐个区域填写复核意见。</p>${open("workspace", '打开图像检测 <span aria-hidden="true">›</span>')}</div></div>
-      <figure class="home-product"><img src="./home-workspace.webp?v=1.10.0" width="1600" height="1000" loading="lazy" alt="禾镜检测工作台，包含叶片图片、检测标注、样本信息和检测结果"/><figcaption><span>工作台界面</span><span>预置图片与标注用于演示</span></figcaption></figure>
+      <figure class="home-product"><img src="./home-workspace.webp?v=1.11.0" width="1600" height="1000" loading="lazy" alt="禾镜检测工作台，包含叶片图片、检测标注、样本信息和检测结果"/><figcaption><span>工作台界面</span><span>预置图片与标注用于演示</span></figcaption></figure>
       <ol class="home-workflow"><li><span>01</span><strong>采集</strong><p>上传图片或拍照，填写地块与批次。</p></li><li><span>02</span><strong>识别与复核</strong><p>查看检测框，逐个区域记录判断。</p></li><li><span>03</span><strong>保存与跟进</strong><p>保存记录，按需安排复查或导出。</p></li></ol>
     </section>
     <div class="home-feature-pair">
-      <section class="home-feature home-records"><div class="home-feature-copy"><p class="home-eyebrow">检测记录</p><h2>哪些样本需要复查？</h2><p>按地块、作物和采集时间筛选。处理待复核事项，查看后续安排，并导出所选记录。</p>${open("history", '查看检测记录 <span aria-hidden="true">›</span>')}</div><img src="./home-records.webp?v=1.10.0" width="1600" height="1000" loading="lazy" alt="检测记录界面，显示待办统计、筛选条件和巡检记录列表"/></section>
-      <section class="home-feature home-screen"><div class="home-feature-copy"><p class="home-eyebrow">巡检大屏</p><h2>本周巡检进度</h2><p>按时间范围汇总记录、区域和待办。投屏时可调大字号或收起设置。</p>${open("dashboard", '打开数据大屏 <span aria-hidden="true">›</span>')}</div><img src="./home-screen.webp?v=1.10.0" width="1600" height="1000" loading="lazy" alt="数据大屏显示预置巡检趋势、区域类别和复查待办"/></section>
+      <section class="home-feature home-records"><div class="home-feature-copy"><p class="home-eyebrow">检测记录</p><h2>哪些样本需要复查？</h2><p>按地块或复查原因搜索，点击计划日期就能调整安排。勾选记录后可导出巡检报告。</p>${open("history", '查看检测记录 <span aria-hidden="true">›</span>')}</div><img src="./home-records.webp?v=1.11.0" width="1600" height="1000" loading="lazy" alt="检测记录界面，显示待办统计、筛选条件和巡检记录列表"/></section>
+      <section class="home-feature home-screen"><div class="home-feature-copy"><p class="home-eyebrow">巡检大屏</p><h2>本周巡检进度</h2><p>按时间范围汇总记录、区域和待办。投屏时可调大字号或收起设置。</p>${open("dashboard", '打开数据大屏 <span aria-hidden="true">›</span>')}</div><img src="./home-screen.webp?v=1.11.0" width="1600" height="1000" loading="lazy" alt="数据大屏显示预置巡检趋势、区域类别和复查待办"/></section>
     </div>
     <section class="home-assistant home-section"><div><p class="home-eyebrow">复核助手</p><h2>整理复核清单</h2></div><div><p>操作答疑、复核清单和近 7 天概览可直接使用。需要平台问答时，再接入 DeepSeek 等兼容服务。</p>${open("assistant", '打开复核助手 <span aria-hidden="true">›</span>')}<p class="home-fineprint">本地功能使用页面内的规则整理记录。平台 AI 为可选服务。</p></div></section>
     <section class="home-questions home-section" aria-labelledby="home-questions-title">

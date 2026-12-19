@@ -8,7 +8,7 @@
 
 拍照检测 · 界面换肤 · 区域复核 · 账号登录 · 巡检大屏 · 复核助手（可选平台 AI）
 
-[产品首页](https://guhang2011.github.io/fieldlens/?v=1.10.0) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
+[产品首页](https://guhang2011.github.io/fieldlens/?v=1.11.0) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-526b40)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES_Modules-c4d58b)
@@ -16,9 +16,9 @@
 
 </div>
 
-[![禾镜 v1.10.0 产品首页](docs/screenshots/v1.10.0-20261214/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.10.0)
+[![禾镜 v1.11.0 产品首页](docs/screenshots/v1.11.0-20261219/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.11.0)
 
-当前版本 v1.10.0。首页与下方主要界面截图摄于 2026-12-14，使用预置演示案例；点击业务图片可查看原图。
+当前版本 v1.11.0。首页与下方主要界面截图摄于 2026-12-19，使用预置演示案例。点击业务图片可查看原图。
 
 <details>
 <summary>查看检测工作台、记录管理、巡检大屏与复核助手</summary>
@@ -27,25 +27,25 @@
 
 预置案例与固定标注，仅展示检测、缩放及复核流程。
 
-[![检测工作台：叶片示例、检测区域和结果列表](docs/screenshots/v1.10.0-20261214/workspace.webp)](docs/screenshots/v1.10.0-20261214/workspace.webp)
+[![检测工作台：叶片示例、检测区域和结果列表](docs/screenshots/v1.11.0-20261219/workspace.webp)](docs/screenshots/v1.11.0-20261219/workspace.webp)
 
 ### 检测记录
 
 12 条演示巡检记录，支持待办入口、筛选标签、排序、跨页勾选与连续复核。截图选中两条记录，报告、CSV 与对比使用所选范围。
 
-[![检测记录：筛选、复核状态与复查待办](docs/screenshots/v1.10.0-20261214/records.webp)](docs/screenshots/v1.10.0-20261214/records.webp)
+[![检测记录：筛选、复核状态与复查待办](docs/screenshots/v1.11.0-20261219/records.webp)](docs/screenshots/v1.11.0-20261219/records.webp)
 
 ### 巡检大屏
 
 演示空间内展示巡检数量、趋势、区域分类与复查任务，可选择时间范围、视距并切换配色。
 
-[![巡检大屏的每日记录与区域类别](docs/screenshots/v1.10.0-20261214/dashboard.webp)](docs/screenshots/v1.10.0-20261214/dashboard.webp)
+[![巡检大屏的每日记录与区域类别](docs/screenshots/v1.11.0-20261219/dashboard.webp)](docs/screenshots/v1.11.0-20261219/dashboard.webp)
 
 ### 复核助手
 
 截图展示内置操作答疑，不调用语言模型；记录整理采用本地规则，平台 AI 为可选接入。
 
-[![复核助手：操作答疑、本地整理与可选平台 AI](docs/screenshots/v1.10.0-20261214/assistant.webp)](docs/screenshots/v1.10.0-20261214/assistant.webp)
+[![复核助手：操作答疑、本地整理与可选平台 AI](docs/screenshots/v1.11.0-20261219/assistant.webp)](docs/screenshots/v1.11.0-20261219/assistant.webp)
 
 </details>
 
@@ -54,6 +54,8 @@
 禾镜 FieldLens 将图片、检测框、置信度与巡检记录组织在同一个工作台中，为作物叶片的辅助筛查提供可复核的视觉界面。它适合计算机视觉课程展示、农业视觉原型验证和个人项目作品集。
 
 本项目参考提供的作物病害检测项目的**业务场景**，重新实现前端与图片推理接口。v1.9.0 采用农业场景首页与简洁的业务布局，统一字号、表格、表单及多色状态。正文 16px、主要操作与表格 15px、辅助文字 14px，保留浅色、青绿、深色与暖砂主题。宽屏显示图片、参数、结果三列；手机记录采用卡片，详情分为区域复核、样本信息、复查安排和 AI 辅助四个标签，保存区固定显示，横屏等矮视口改为弹窗整体滚动。样式独立实现，没有引入组件库。参考与验证见 [界面设计](docs/PRODUCT_DESIGN.md)。
+
+v1.11.0 可从工作台进入[今日待办](https://guhang2011.github.io/fieldlens/?demo=1&v=1.11.0#history?task=today)，点击复查日期调整安排。列表支持按复查原因、处理说明和区域备注查找记录。工作台和详情修改同一字段时，冲突提示会保留草稿并暂停覆盖。详见[复查与草稿保护](docs/RELEASE_1.11.0.md)。
 
 v1.10.0 重新设计首页，按采集、复核和跟进的顺序介绍巡检。工作台与记录页统一了表单、字号和状态色。详见 [本轮界面改版](docs/RELEASE_1.10.0.md)。
 

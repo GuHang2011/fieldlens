@@ -39,6 +39,7 @@ import {
   normalizeSample,
   normalizeRecord,
   matchesTask,
+  localDay,
   HISTORY_LIMIT,
 } from "./domain.js";
 
@@ -145,7 +146,7 @@ function shell() {
       <button data-view="about">${icon("info")}<span>项目说明</span></button>
     </nav>
     <a class="source-link" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">GitHub 仓库 ${icon("arrow")}</a>
-    <div class="sidebar-footer">FieldLens <span>v1.10.0</span></div>
+    <div class="sidebar-footer">FieldLens <span>v1.11.0</span></div>
   </aside>
   <div class="main-shell"><header class="topbar"><div class="breadcrumb" aria-label="当前位置"><span id="breadcrumb-group">检测管理</span><span aria-hidden="true">/</span><strong id="breadcrumb">图像检测</strong></div><div class="topbar-actions">${themeControl("ui-theme")}<button class="text-button" id="onboarding-open">操作引导</button>${demoActive ? '<span class="account-label demo-account-label">免登录演示</span>' : `<a class="account-label" href="#login">${escape(access.label())}</a>${access.user ? '<button class="text-button" id="logout">退出</button>' : '<a class="text-button" href="#login">登录</a>'}`} <span class="local-badge">${apiEnabled ? "本地运行" : "在线演示"}</span></div></header><main id="main"></main><footer class="page-footer">禾镜 FieldLens · 作物视觉巡检工作台</footer></div>
   <div id="toast" role="status" class="toast" hidden></div>`;
@@ -299,19 +300,33 @@ function primaryAction() {
   return { label: "开始检测", disabled: false };
 }
 
+function updateWorkspaceOverview() {
+  const overview = document.querySelector(".workspace-overview");
+  if (!overview) return;
+  const today = localDay();
+  for (const counter of overview.querySelectorAll("[data-count]")) {
+    const filter = counter.dataset.count;
+    const count = state.history.filter((record) =>
+      filter === "review"
+        ? !record.reviewed
+        : matchesTask(record.followUp, filter, today),
+    ).length;
+    if (counter.textContent !== String(count)) counter.textContent = count;
+  }
+}
+
 function renderWorkspace(main) {
-  const pending = state.history.filter((r) =>
-    matchesTask(r.followUp, "pending"),
-  ).length;
-  const due = state.history.filter(
-    (r) =>
-      matchesTask(r.followUp, "today") || matchesTask(r.followUp, "overdue"),
-  ).length;
   const action = primaryAction();
   main.innerHTML = `<section class="page-heading"><div><h1>图像检测</h1><p>采集图片，核对区域，再保存本次观察。</p></div><button class="button outlined" id="sample-top" ${state.busy ? "disabled" : ""}>加载示例</button></section>
   ${!apiEnabled && !demoActive ? `<div class="capability-banner"><div><strong>在线演示</strong><span>示例为预设标注；自己的图片需连接本地 YOLO 检测。</span></div><div class="page-actions"><a class="button outlined" href="#demo">完整交互演示</a><a class="text-button" href="#guide">本地运行指南</a></div></div>` : ""}
   ${!onboarding.completed() ? '<div class="guide-welcome"><span>初次使用，可跟着引导完成一次巡检。</span><button class="text-button" id="start-guide">开始引导 →</button></div>' : ""}
-  <section class="workspace-overview" aria-label="巡检待办"><div class="workspace-overview-title"><strong>巡检待办</strong><span>${demoActive ? "当前演示空间" : "当前浏览器记录"}</span></div><a href="#history?review=pending"><span>待复核</span><strong>${state.history.filter((r) => !r.reviewed).length}</strong><small>核对检测结果 <span aria-hidden="true">↗</span></small></a><a href="#history?task=pending" aria-label="查看复查待办"><span>待复查</span><strong>${pending}</strong><small>跟进巡检安排 <span aria-hidden="true">↗</span></small></a><a href="#history?task=overdue"><span>已逾期</span><strong>${state.history.filter((r) => matchesTask(r.followUp, "overdue")).length}</strong><small>今日及逾期共 ${due} 条 <span aria-hidden="true">↗</span></small></a></section>
+  <section class="workspace-overview" aria-label="巡检待办">
+    <div class="workspace-overview-title"><strong>巡检待办</strong><span>${demoActive ? "当前演示空间" : "当前浏览器记录"}</span></div>
+    <a href="#history?review=pending"><span>待复核</span><strong data-count="review"></strong><small>核对检测结果 ↗</small></a>
+    <a href="#history?task=pending" aria-label="查看复查待办" aria-describedby="pending-count"><span>待复查</span><strong id="pending-count" data-count="pending"></strong><small>全部未完成安排 ↗</small></a>
+    <a href="#history?task=today"><span>今日待办</span><strong data-count="today"></strong><small>今天需要复查 ↗</small></a>
+    <a href="#history?task=overdue"><span>已逾期</span><strong data-count="overdue"></strong><small>优先处理 ↗</small></a>
+  </section>
   <div class="workspace-grid"><section class="panel image-panel"><div class="panel-heading"><div><h2><span class="step-index">01</span> 检测图片</h2>${state.image ? `<span class="badge">${state.mode === "demo" ? "演示图片" : "已载入"}</span>` : ""}</div><label class="box-switch"><input type="checkbox" id="show-boxes" ${state.boxes ? "checked" : ""}/> 显示检测框</label></div>
   <div class="image-stage ${state.image ? "has-image" : "is-empty"}" id="dropzone">${state.image ? `<div class="image-wrap"><img id="specimen" src="${escape(state.image)}" alt="${escape(state.name)}"/><svg id="box-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="检测区域标注"></svg></div><div class="image-corner">${state.mode === "demo" ? "演示图片 · 预设标注" : "图片预览"}</div>` : `<button class="empty-upload" id="empty-upload" ${state.busy ? "disabled" : ""}>${icon("upload")}<strong>将图片拖到此处，或<span>点击上传</span></strong><span class="upload-hint">支持 JPG、PNG、WebP，单张不超过 10 MB</span></button>`}<div class="scan-line" ${state.busy ? "" : "hidden"}></div></div>
   ${state.image ? `<div class="viewer-controls" aria-label="图片查看工具"><button class="button outlined" id="zoom-out" aria-label="缩小图片" ${state.zoom <= 0.5 ? "disabled" : ""}>−</button><output id="zoom-value">${Math.round(state.zoom * 100)}%</output><button class="button outlined" id="zoom-in" aria-label="放大图片" ${state.zoom >= 3 ? "disabled" : ""}>+</button><button class="text-button" id="zoom-fit">适应窗口</button><span>${state.width || "—"} × ${state.height || "—"} 像素</span><button class="text-button danger" id="reset-image" ${state.busy ? "disabled" : ""}>清除图片</button></div>` : ""}
@@ -457,6 +472,7 @@ function renderWorkspace(main) {
     specimen.onload = fitImage;
     if (specimen.complete) fitImage();
   }
+  updateWorkspaceOverview();
   renderResults();
 }
 
@@ -942,6 +958,34 @@ function sameWorkspaceFields(record) {
       JSON.stringify(normalizeSample(state.sample))
   );
 }
+// A detail edit and the workspace draft share the last saved record as a base.
+// Only merge independent fields; leave the entire draft intact on a conflict.
+function mergeWorkspaceEdits(previous, updated) {
+  const notes = state.notes.trim();
+  if (previous.notes !== updated.notes && notes !== previous.notes && notes !== updated.notes)
+    return false;
+  const before = normalizeSample(previous.sample);
+  const after = normalizeSample(updated.sample);
+  const draft = normalizeSample(state.sample);
+  const merged = { ...draft };
+  // A partial native date lives in the retained form, including its other fields.
+  if (state.sampleDraft && JSON.stringify(before) !== JSON.stringify(after))
+    return false;
+  for (const key of ["code", "crop", "plot", "batch"]) {
+    if (before[key] === after[key]) continue;
+    if (draft[key] !== before[key] && draft[key] !== after[key]) return false;
+    merged[key] = after[key];
+  }
+  const sameTime = (a, b) => a.collectedAt === b.collectedAt && a.timeSource === b.timeSource;
+  if (!sameTime(before, after)) {
+    if (!sameTime(draft, before) && !sameTime(draft, after)) return false;
+    merged.collectedAt = after.collectedAt;
+    merged.timeSource = after.timeSource;
+  }
+  if (notes === previous.notes) state.notes = updated.notes;
+  if (!state.sampleDraft) state.sample = merged;
+  return true;
+}
 function persistRecords(records) {
   if (records.length > HISTORY_LIMIT) {
     toast("最多保存 30 条，请先导出备份并整理旧记录。当前结果仍可导出。");
@@ -955,30 +999,24 @@ function persistRecords(records) {
       if (/刷新可能丢失|缓存无效/.test(demoSession.status()))
         demoStatus.closest("details").open = true;
     }
-    // Remember successful deletions for every saved threshold of this result.
-    const remainingIds = new Set(records.map((record) => record.id));
-    for (const record of state.history) {
-      if (state.resultId && record.id.startsWith(`${state.resultId}-`) &&
-          !remainingIds.has(record.id) && !state.workspaceConflicts.includes(record.id))
-        state.workspaceConflicts.push(record.id);
+    const currentId = `${state.resultId}-${Math.round(state.threshold * 100)}`;
+    const byId = new Map(records.map((record) => [record.id, record]));
+    for (const previous of state.history) {
+      const { id } = previous;
+      if (!state.resultId || !id.startsWith(`${state.resultId}-`) || state.workspaceConflicts.includes(id))
+        continue;
+      const updated = byId.get(id);
+      if (previous === updated) continue;
+      if (!updated) state.workspaceConflicts.push(id);
+      else if (id === currentId) {
+        if (!matchesWorkspaceResult(updated) || !mergeWorkspaceEdits(previous, updated))
+          state.workspaceConflicts.push(id);
+      } else if (previous.notes !== updated.notes ||
+          JSON.stringify(previous.sample) !== JSON.stringify(updated.sample)) {
+        // Inactive thresholds must never replace the active draft.
+        state.workspaceConflicts.push(id);
+      }
     }
-    const id = `${state.resultId}-${Math.round(state.threshold * 100)}`;
-    const previous = state.history.find((record) => record.id === id);
-    const updated = records.find((record) => record.id === id);
-    if (previous && updated && !matchesWorkspaceResult(updated) && !state.workspaceConflicts.includes(id))
-      state.workspaceConflicts.push(id);
-    // Synchronize saved review edits without discarding a separate workspace draft.
-    if (previous && updated && state.notes.trim() === previous.notes) {
-      state.notes = updated.notes;
-    }
-    if (
-      previous &&
-      updated &&
-      !state.sampleDraft &&
-      JSON.stringify(normalizeSample(state.sample)) ===
-        JSON.stringify(normalizeSample(previous.sample))
-    )
-      state.sample = normalizeSample(updated.sample);
     state.history = records;
     return true;
   } catch {
@@ -1016,6 +1054,7 @@ function saveRecord() {
   const next = [record, ...state.history.filter((r) => r.id !== record.id)];
   if (persistRecords(next)) {
     toast(previous ? "记录已更新" : "已保存到检测记录");
+    updateWorkspaceOverview();
     renderResults();
   }
 }
@@ -1049,7 +1088,7 @@ $env:FIELDLENS_MODEL = 'D:\models\crop-detect.pt'
 
 function renderAbout(main) {
   main.innerHTML = `<section class="page-heading"><div><h1>项目说明</h1><p>功能说明、运行方式与开源许可。</p></div></section>
-  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.10.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
+  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.11.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
 }
 
 let toastTimer;
@@ -1128,11 +1167,10 @@ window.addEventListener("beforeunload", (event) => {
     event.returnValue = "";
   }
 });
-setInterval(() => {
-  const summary = document.querySelector(".workspace-task-summary > span");
-  if (summary)
-    summary.textContent = `待复查 ${state.history.filter((r) => matchesTask(r.followUp, "pending")).length} 条 · 今日及逾期 ${state.history.filter((r) => matchesTask(r.followUp, "today") || matchesTask(r.followUp, "overdue")).length} 条`;
-}, 30000);
+setInterval(updateWorkspaceOverview, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateWorkspaceOverview();
+});
 window.addEventListener("fieldlens:login-required", () => {
   if (!access.user) return;
   access.expired = true;
@@ -1165,6 +1203,7 @@ window.addEventListener("storage", (event) => {
     trackWorkspaceChanges(state, latest);
     state.history = latest;
     window.dispatchEvent(new Event("fieldlens:records-changed"));
+    updateWorkspaceOverview();
     if (state.view === "workspace") renderResults();
   }
 });

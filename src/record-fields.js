@@ -67,7 +67,14 @@ export function readSample(container, previous) {
 }
 export function followUpFields(value, records, currentId) {
   const task = normalizeFollowUp(value);
-  return `<fieldset class="followup-fields"><legend>复查安排</legend><label class="review-check"><input id="followup-enabled" type="checkbox" ${task ? "checked disabled" : ""}/> 安排复查${task ? "（已有安排可在下方选择已取消）" : ""}</label><div id="followup-form" ${task ? "" : "hidden"}><div class="sample-fields"><label>复查原因<input id="followup-reason" list="followup-reasons" maxlength="200" value="${escapeHTML(task?.reason)}" placeholder="例如图片不清晰、结果存疑"/><datalist id="followup-reasons">${["图片不清晰", "需要补拍", "结果存疑", "观察变化", "其他"].map((r) => `<option value="${r}"></option>`).join("")}</datalist></label><label>计划日期<input id="followup-date" type="date" value="${escapeHTML(task?.dueDate)}"/></label><label>任务状态<select id="followup-status">${[
+  return `<fieldset class="followup-fields" aria-label="复查安排">
+    <label class="review-check" ${task ? "hidden" : ""}><input id="followup-enabled" type="checkbox" ${task ? "checked disabled" : ""}/> 安排复查</label>
+    <div id="followup-form" ${task ? "" : "hidden"}><div class="sample-fields"><label>复查原因<input id="followup-reason" list="followup-reasons" maxlength="200" value="${escapeHTML(task?.reason)}" placeholder="例如图片不清晰、结果存疑"/><datalist id="followup-reasons">${["图片不清晰", "需要补拍", "结果存疑", "观察变化", "其他"].map((r) => `<option value="${r}"></option>`).join("")}</datalist></label><div><label>计划日期<input id="followup-date" type="date" value="${escapeHTML(task?.dueDate)}"/></label>
+    <div class="due-shortcuts" role="group" aria-label="快速设置计划日期">
+      <button type="button" data-due-offset="0">今天</button>
+      <button type="button" data-due-offset="1">明天</button>
+      <button type="button" data-due-offset="7">一周后</button>
+    </div></div><label>任务状态<select id="followup-status">${[
     ["pending", "待复查"],
     ["done", "已完成"],
     ["cancelled", "已取消"],
@@ -86,7 +93,7 @@ export function followUpFields(value, records, currentId) {
     )
     .join(
       "",
-    )}${task?.linkedRecordId && !records.some((r) => r.id === task.linkedRecordId) ? `<option selected value="${escapeHTML(task.linkedRecordId)}">关联记录未在此浏览器中（保留 ID）</option>` : ""}</select></label></div><label class="dialog-label">处理说明 / 复查备注<textarea id="followup-note" rows="2" maxlength="1000">${escapeHTML(task?.note)}</textarea></label><p class="field-help">日期按本机时区计算。提醒仅在打开站点时显示；人工查看不代表复查任务完成。</p></div></fieldset>`;
+    )}${task?.linkedRecordId && !records.some((r) => r.id === task.linkedRecordId) ? `<option selected value="${escapeHTML(task.linkedRecordId)}">关联记录未在此浏览器中（保留 ID）</option>` : ""}</select></label></div><label class="dialog-label">处理说明 / 复查备注<textarea id="followup-note" rows="2" maxlength="1000">${escapeHTML(task?.note)}</textarea></label><p class="field-help">按本机日期显示待办。需要结束复查时，请将任务状态改为已完成或已取消。</p></div></fieldset>`;
 }
 export function readFollowUp(container) {
   if (!container.querySelector("#followup-enabled").checked) return null;

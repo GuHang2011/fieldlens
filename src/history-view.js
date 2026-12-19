@@ -13,7 +13,7 @@ import {
   followUpFields,
   readFollowUp,
 } from "./record-fields.js";
-import { filterRecords, matchesTask, taskLabel, localDay } from "./domain.js";
+import { compareFollowUp, filterRecords, matchesTask, taskLabel, localDay } from "./domain.js";
 import { downloadCSV, downloadJSON } from "./exports.js";
 
 const esc = (value) =>
@@ -33,6 +33,18 @@ const recordTime = (date) => {
 };
 const source = (r) => (r.mode === "demo" ? "预设演示" : "YOLO 推理");
 
+function followUpAction(record) {
+  const task = record.followUp;
+  if (!task) return "";
+  const label = taskLabel(task);
+  const date = task.dueDate ? ` · ${task.dueDate}` : "";
+  return `<button type="button" class="record-followup" data-followup="${esc(record.id)}"
+    aria-label="${esc([record.sample?.code || record.name, label + date, task.reason, "编辑复查安排"].join("，"))}">
+    <span>${esc(label + date)}</span>
+    <span class="task-reason" title="${esc(task.reason)}">${esc(task.reason)}</span>
+  </button>`;
+}
+
 export function renderHistoryPage(
   main,
   {
@@ -49,7 +61,7 @@ export function renderHistoryPage(
     mode = "all",
     review = ["pending", "reviewed"].includes(initialReview) ? initialReview : "all",
     page = 1,
-    order = "saved";
+    order = initialTask === "pending" ? "due" : "saved";
   const selected = new Set();
   let extra = {
     plot: "",
@@ -71,21 +83,19 @@ export function renderHistoryPage(
   const pageSize = 8;
   main.innerHTML = `<section class="page-heading"><div><h1>检测记录</h1><p>按样本核对结果，跟进复查，整理巡检报告。</p></div><div class="page-actions"><button class="button outlined" id="compare-records">两次记录对比</button><button class="button primary" id="report-records">生成巡检报告</button></div></section>
   <section class="record-stats" id="record-stats" aria-label="记录统计"></section>
-  <section class="panel history-panel"><div class="history-section-heading"><h2>记录列表</h2><div class="record-toolbar"><button class="button outlined" id="export-records">导出筛选结果 CSV</button></div></div><div class="task-shortcuts" aria-label="复查快捷筛选"><button class="button outlined" data-task="all">全部记录</button><button class="button outlined" data-task="pending">待复查</button><button class="button outlined" data-task="today">今日待办</button><button class="button outlined" data-task="overdue">已逾期</button><span id="task-overview"></span></div><div class="history-filter-bar"><div class="record-search-row"><label class="record-search-label">搜索记录<input id="record-query" type="search" placeholder="搜索样本、地块或备注" maxlength="200"/></label><button type="button" class="button outlined record-filter-toggle" id="record-filter-toggle" aria-controls="record-filter-fields" aria-expanded="false">筛选<span id="filter-count"></span></button></div><div id="record-filter-fields" class="record-filter-fields"><div class="history-filters"><label>检测来源<select id="record-mode"><option value="all">全部来源</option><option value="model">YOLO 推理</option><option value="demo">预设演示</option></select></label><label>复核状态<select id="record-review"><option value="all">全部状态</option><option value="pending">待复核</option><option value="reviewed">已复核</option></select></label><button class="button outlined" id="reset-filters">重置筛选</button></div><details class="advanced-filters"><summary>更多筛选 <span>地块、批次、日期</span></summary><div class="history-filters"><label>地块<select id="filter-plot"></select></label><label>巡检批次<select id="filter-batch"></select></label><label>采集日期起<input id="filter-from" type="date"/></label><label>采集日期止<input id="filter-to" type="date"/></label><label>复查任务<select id="filter-task"><option value="all">全部任务状态</option><option value="pending">待复查</option><option value="today">今日待办</option><option value="overdue">已逾期</option><option value="done">已完成</option><option value="cancelled">已取消</option><option value="none">未安排</option></select></label></div><p class="field-help">未填写采集时间的旧记录按检测日期筛选。日期按本机时区计算。</p></details></div></div><p id="filter-error" class="error" hidden>开始日期不能晚于结束日期，请调整筛选。</p><div id="active-filters" class="active-filters" aria-label="已应用的筛选条件" hidden></div><div class="record-list-controls"><div class="record-selection-tools"><label class="record-checkbox"><input type="checkbox" id="select-page"/>选择本页</label><span id="records-scope" role="status"></span><button class="text-button" id="clear-selection" hidden>取消选择</button><button class="text-button" id="select-matching" hidden>选择全部筛选结果</button></div><label class="record-sort">排序<select id="record-sort"><option value="saved">最近保存优先</option><option value="newest">最新记录优先</option><option value="oldest">最早记录优先</option><option value="review">待复核优先</option><option value="due">复查到期优先</option></select></label></div><p class="table-mobile-hint">左右滑动查看记录，右侧操作栏固定显示。</p><div id="records-table"></div><div class="pagination"><span id="records-total" role="status"></span><div><button class="button outlined" id="previous-page">上一页</button><span id="page-label"></span><button class="button outlined" id="next-page">下一页</button></div></div><div class="record-backup-tools"><div><strong>备份与迁移</strong><span>导出全部记录，或从其他设备恢复。</span></div><span id="backup-tools"></span></div></section>
+  <section class="panel history-panel"><div class="history-section-heading"><h2>记录列表</h2><div class="record-toolbar"><button class="button outlined" id="export-records">导出筛选结果 CSV</button></div></div><div class="task-shortcuts" aria-label="复查快捷筛选"><button class="button outlined" data-task="all">全部记录</button><button class="button outlined" data-task="pending">待复查</button><button class="button outlined" data-task="today">今日待办</button><button class="button outlined" data-task="overdue">已逾期</button><span id="task-overview"></span></div><div class="history-filter-bar"><div class="record-search-row"><label class="record-search-label">搜索记录<input id="record-query" type="search" placeholder="样本、地块、复查原因或备注" maxlength="200"/></label><button type="button" class="button outlined record-filter-toggle" id="record-filter-toggle" aria-controls="record-filter-fields" aria-expanded="false">筛选<span id="filter-count"></span></button></div><div id="record-filter-fields" class="record-filter-fields"><div class="history-filters"><label>检测来源<select id="record-mode"><option value="all">全部来源</option><option value="model">YOLO 推理</option><option value="demo">预设演示</option></select></label><label>复核状态<select id="record-review"><option value="all">全部状态</option><option value="pending">待复核</option><option value="reviewed">已复核</option></select></label><button class="button outlined" id="reset-filters">重置筛选</button></div><details class="advanced-filters"><summary>更多筛选 <span>地块、批次、日期</span></summary><div class="history-filters"><label>地块<select id="filter-plot"></select></label><label>巡检批次<select id="filter-batch"></select></label><label>采集日期起<input id="filter-from" type="date"/></label><label>采集日期止<input id="filter-to" type="date"/></label><label>复查任务<select id="filter-task"><option value="all">全部任务状态</option><option value="pending">待复查</option><option value="today">今日待办</option><option value="overdue">已逾期</option><option value="done">已完成</option><option value="cancelled">已取消</option><option value="none">未安排</option></select></label></div><p class="field-help">未填写采集时间的旧记录按检测日期筛选。日期按本机时区计算。</p></details></div></div><p id="filter-error" class="error" hidden>开始日期不能晚于结束日期，请调整筛选。</p><div id="active-filters" class="active-filters" aria-label="已应用的筛选条件" hidden></div><div class="record-list-controls"><div class="record-selection-tools"><label class="record-checkbox"><input type="checkbox" id="select-page"/>选择本页</label><span id="records-scope" role="status"></span><button class="text-button" id="clear-selection" hidden>取消选择</button><button class="text-button" id="select-matching" hidden>选择全部筛选结果</button></div><label class="record-sort">排序<select id="record-sort"><option value="saved">最近保存优先</option><option value="newest">最新记录优先</option><option value="oldest">最早记录优先</option><option value="review">待复核优先</option><option value="due">复查到期优先</option></select></label></div><p class="table-mobile-hint">左右滑动查看记录，右侧操作栏固定显示。</p><div id="records-table"></div><div class="pagination"><span id="records-total" role="status"></span><div><button class="button outlined" id="previous-page">上一页</button><span id="page-label"></span><button class="button outlined" id="next-page">下一页</button></div></div><div class="record-backup-tools"><div><strong>备份与迁移</strong><span>导出全部记录，或从其他设备恢复。</span></div><span id="backup-tools"></span></div></section>
   <p class="storage-note">本机保存 · 最多 30 条 · 满额停止新增。备份不含原图。勾选后对比、报告与 CSV 使用所选记录；未勾选时使用全部筛选结果。</p><div class="history-tools"><button class="text-button danger" id="clear">清空全部记录</button><span>复核标记仅表示已查看，不代表病害确诊。</span></div>
   <dialog id="record-dialog" class="record-dialog inspection-dialog" aria-labelledby="record-dialog-title"></dialog>`;
   if (storageNote)
     main.querySelector(".storage-note").textContent = storageNote;
   const filtered = () => {
     const newest = (a, b) => new Date(b.date) - new Date(a.date);
-    const due = (r) => r.followUp?.status === "pending"
-      ? r.followUp.dueDate || "9999-12-30" : "9999-12-31";
     const matches = filterRecords(getRecords(), { query, mode, review, ...extra });
     if (order === "saved") return matches;
     return matches.sort(
       order === "oldest" ? (a, b) => -newest(a, b)
         : order === "review" ? (a, b) => Number(a.reviewed) - Number(b.reviewed) || newest(a, b)
-          : order === "due" ? (a, b) => due(a).localeCompare(due(b)) || newest(a, b)
+          : order === "due" ? (a, b) => compareFollowUp(a, b) || newest(a, b)
             : newest,
     );
   };
@@ -111,15 +121,17 @@ export function renderHistoryPage(
     if (ids.length) openDetails(ids[0], { ids, label: selected.size ? "所选记录" : "筛选结果" });
   };
   let openerId;
+  let fromTask = false;
   dialog.addEventListener("close", () => {
     if (returnToQueue) {
       const start = main.querySelector("#start-review-queue");
       (start.disabled ? main.querySelector("#record-query") : start).focus({ preventScroll: true });
       return;
     }
-    [...main.querySelectorAll("[data-details]")]
-      .find((button) => button.dataset.details === openerId)
-      ?.focus();
+    const opener = fromTask ? "followup" : "details";
+    const target = [...main.querySelectorAll(`[data-${opener}]`)]
+      .find((button) => button.dataset[opener] === openerId);
+    (target || main.querySelector("#record-query")).focus();
   });
   function refresh() {
     const invalidRange = invalidDates();
@@ -214,7 +226,7 @@ export function renderHistoryPage(
           .slice((page - 1) * pageSize, page * pageSize)
           .map(
             (r) =>
-              `<tr class="${selected.has(r.id) ? "is-selected" : ""}"><td><div class="record-identity"><input type="checkbox" data-select-record="${esc(r.id)}" aria-label="选择 ${esc(r.name)}" ${selected.has(r.id) ? "checked" : ""}/><div><strong>${esc(r.sample?.code || r.name)}</strong><small class="record-note">${esc([r.sample?.plot, r.sample?.batch].filter(Boolean).join(" · ") || r.name)}</small>${r.notes ? `<small class="record-note record-comment" title="${esc(r.notes)}">${esc(r.notes)}</small>` : ""}</div></div></td><td data-label="记录时间">${recordTime(r.date)}</td><td data-label="来源"><span class="badge">${source(r)}</span></td><td data-label="检测结果"><span class="record-detection-count">${r.detections.length}<small> 个区域</small></span><small class="record-note">阈值 ${Math.round(r.threshold * 100)}%</small></td><td data-label="复核 / 复查"><span class="badge ${r.reviewed ? "success" : "warning"}">${r.reviewed ? "已复核" : "待复核"}</span>${r.followUp ? `<small class="record-note record-followup">${taskLabel(r.followUp)}${r.followUp.dueDate ? ` · ${esc(r.followUp.dueDate)}` : ""}</small>` : ""}</td><td class="record-actions"><button class="text-button" data-details="${esc(r.id)}">详情</button><button class="text-button" data-json="${esc(r.id)}">JSON</button><button class="text-button danger" data-delete="${esc(r.id)}" aria-label="删除 ${esc(r.name)}">删除</button></td></tr>`,
+              `<tr class="${selected.has(r.id) ? "is-selected" : ""}"><td><div class="record-identity"><input type="checkbox" data-select-record="${esc(r.id)}" aria-label="选择 ${esc(r.name)}" ${selected.has(r.id) ? "checked" : ""}/><div><strong>${esc(r.sample?.code || r.name)}</strong><small class="record-note">${esc([r.sample?.plot, r.sample?.batch].filter(Boolean).join(" · ") || r.name)}</small>${r.notes ? `<small class="record-note record-comment" title="${esc(r.notes)}">${esc(r.notes)}</small>` : ""}</div></div></td><td data-label="记录时间">${recordTime(r.date)}</td><td data-label="来源"><span class="badge">${source(r)}</span></td><td data-label="检测结果"><span class="record-detection-count">${r.detections.length}<small> 个区域</small></span><small class="record-note">阈值 ${Math.round(r.threshold * 100)}%</small></td><td data-label="复核 / 复查"><span class="badge ${r.reviewed ? "success" : "warning"}">${r.reviewed ? "已复核" : "待复核"}</span>${followUpAction(r)}</td><td class="record-actions"><button class="text-button" data-details="${esc(r.id)}">详情</button><button class="text-button" data-json="${esc(r.id)}">JSON</button><button class="text-button danger" data-delete="${esc(r.id)}" aria-label="删除 ${esc(r.name)}">删除</button></td></tr>`,
           )
           .join("")}</tbody></table></div>`
       : `<div class="history-empty"><h2>${records.length ? "没有匹配的记录" : "暂无检测记录"}</h2><p>${records.length ? "请修改搜索条件，或重置筛选。" : "完成示例或模型检测后，点击“保存记录”。"}</p>${records.length ? '<button class="button outlined" id="empty-reset">清除筛选</button>' : '<a class="button primary" href="#workspace">前往图像检测</a>'}</div>`;
@@ -277,6 +289,9 @@ export function renderHistoryPage(
     main
       .querySelectorAll("[data-details]")
       .forEach((b) => (b.onclick = () => openDetails(b.dataset.details)));
+    main.querySelectorAll("[data-followup]").forEach((button) => {
+      button.onclick = () => openDetails(button.dataset.followup, null, true);
+    });
     main.querySelectorAll("[data-delete]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -297,13 +312,14 @@ export function renderHistoryPage(
         }),
     );
   }
-  function openDetails(id, queue = null) {
+  function openDetails(id, queue = null, showTask = false) {
     const r = getRecords().find((record) => record.id === id);
     if (!r) return;
     disposeAssistant();
     returnToQueue = !!queue;
     const baseline = JSON.stringify(r);
     openerId = id;
+    fromTask = showTask;
     dialog.innerHTML = `<div class="panel-heading"><div><h2 id="record-dialog-title">记录详情</h2><span class="badge">${source(r)}</span></div><button class="button outlined" id="close-detail" aria-label="关闭记录详情">关闭</button></div>
     <div class="detail-identity"><h3>${esc(r.sample?.code || r.name)}</h3><p>${esc(r.name)} · ${esc(when(r.date))} · 阈值 ${Math.round(r.threshold * 100)}%</p></div>
     <div class="detail-tabs" role="tablist" aria-label="记录详情分区">${[
@@ -319,7 +335,7 @@ export function renderHistoryPage(
       .join("")}</div>
     <div class="dialog-body detail-scroll"><section role="tabpanel" id="detail-panel-review" aria-labelledby="detail-tab-review"><p class="demo-note">${r.mode === "demo" ? "预设演示标注，并非模型推理。" : "模型输出仅供筛查参考，需结合实际复核。"}${r.width ? ` ${r.width} × ${r.height} 像素。` : ""} 原图未保存，以下为区域位置示意。</p>${regionEditor(r)}<label class="dialog-label" for="record-notes">整图复核备注</label><textarea id="record-notes" maxlength="1000" rows="3" placeholder="补充需要核查的问题或采集说明">${esc(r.notes)}</textarea><label class="review-check"><input type="checkbox" id="record-reviewed" ${r.reviewed ? "checked" : ""}/> 已人工查看此记录</label></section>
     <section role="tabpanel" id="detail-panel-sample" aria-labelledby="detail-tab-sample" hidden><h3>样本信息</h3><p class="field-help">补充编号、地块和巡检批次，便于后续查找与对比。</p>${sampleFields(r.sample, "detail", getRecords())}</section>
-    <section role="tabpanel" id="detail-panel-followup" aria-labelledby="detail-tab-followup" hidden><h3>复查安排</h3><p class="field-help">安排补拍或再次观察，记录处理进度与关联结果。</p>${followUpFields(r.followUp, getRecords(), r.id)}</section>
+    <section role="tabpanel" id="detail-panel-followup" aria-labelledby="detail-tab-followup" hidden>${followUpFields(r.followUp, getRecords(), r.id)}</section>
     <section role="tabpanel" id="detail-panel-ai" aria-labelledby="detail-tab-ai" hidden>${assistantMarkup()}</section></div><div class="detail-footer"><p class="error" id="detail-error" role="alert" hidden></p><div class="results-footer"><span class="detail-save-state" role="status">修改后请保存复核信息</span><button class="button outlined" id="detail-export">导出 JSON</button><button class="button primary" id="save-review">保存复核信息</button></div></div>`;
     const selectTab = attachDetailTabs(dialog);
     // Freeze the starting order so saving a pending review cannot skip the next
@@ -411,12 +427,22 @@ export function renderHistoryPage(
     dialog.querySelector("#review-next")?.addEventListener("click", () => navigateReview("next"));
     dialog.querySelector("#reload-record").onclick = () => {
       if (dirty && !confirm("重新读取会替换当前未保存的填写内容。继续吗？")) return;
-      openDetails(id, queue);
+      openDetails(id, queue, showTask);
     };
     dialog.oncancel = (e) => {
       e.preventDefault();
       close();
     };
+    dialog.querySelectorAll("[data-due-offset]").forEach((button) => {
+      button.onclick = () => {
+        const date = new Date();
+        date.setDate(date.getDate() + Number(button.dataset.dueOffset));
+        const input = dialog.querySelector("#followup-date");
+        input.value = localDay(date);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      };
+    });
     dialog.querySelector("#followup-enabled").onchange = (e) => {
       dialog.querySelector("#followup-form").hidden = !e.target.checked;
     };
@@ -460,6 +486,10 @@ export function renderHistoryPage(
     disposeAssistant = attachAssistant(dialog, currentDraft, apiEnabled);
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
+    if (showTask) {
+      selectTab("followup", true);
+      return;
+    }
     const focusTarget = dialog.querySelector(queue ? "#record-dialog-title" : "#close-detail");
     if (queue) focusTarget.tabIndex = -1;
     focusTarget.focus({ preventScroll: true });
@@ -515,6 +545,7 @@ export function renderHistoryPage(
   };
   main.querySelector("#clear-selection").onclick = () => { selected.clear(); refresh(); main.querySelector("#select-page").focus(); };
   main.querySelector("#select-matching").onclick = () => { filtered().forEach((r) => selected.add(r.id)); refresh(); main.querySelector("#clear-selection").focus(); };
+  main.querySelector("#record-sort").value = order;
   main.querySelector("#record-sort").onchange = (event) => { order = event.target.value; page = 1; refresh(); };
   const changePage = (direction) => {
     page += direction;
@@ -560,36 +591,37 @@ export function renderHistoryPage(
       }),
   );
   attachBackup(main, { getRecords, persist, toast, refresh });
-  const syncRecords = () => {
+  const refreshKeepingFocus = () => {
     const focused = document.activeElement;
-    const recordAction = ["selectRecord", "details", "json", "delete"]
+    const recordAction = ["selectRecord", "details", "followup", "json", "delete"]
       .find((key) => focused?.dataset[key]);
     const recordId = recordAction && focused.dataset[recordAction];
     refresh();
+    if (!dialog.open && recordAction) {
+      const replacement = [...main.querySelectorAll("[data-select-record], [data-details], [data-followup], [data-json], [data-delete]")]
+        .find((control) => control.dataset[recordAction] === recordId);
+      (replacement || main.querySelector("#record-query")).focus({ preventScroll: true });
+    }
+  };
+  const syncRecords = () => {
+    refreshKeepingFocus();
     main.querySelector("#records-update").hidden = false;
     if (dialog.open) {
       checkOpenRecord();
       updateReviewNavigation();
     }
-    else if (recordAction) {
-      const replacement = [...main.querySelectorAll("[data-select-record], [data-details], [data-json], [data-delete]")]
-        .find((control) => control.dataset[recordAction] === recordId);
-      (replacement || main.querySelector("#record-query")).focus({ preventScroll: true });
-    }
   };
   window.addEventListener("fieldlens:records-changed", syncRecords);
   let day = localDay();
-  const timer = setInterval(() => {
-    if (!main.contains(dialog)) {
-      clearInterval(timer);
-      return;
-    }
+  const refreshDay = () => {
     const now = localDay();
     if (now !== day) {
       day = now;
-      refresh();
+      refreshKeepingFocus();
     }
-  }, 30000);
+  };
+  const timer = setInterval(refreshDay, 30000);
+  document.addEventListener("visibilitychange", refreshDay);
   syncFilters();
   refresh();
   return () => {
@@ -597,6 +629,7 @@ export function renderHistoryPage(
     inspectionDialog?.close();
     inspectionDialog?.remove();
     clearInterval(timer);
+    document.removeEventListener("visibilitychange", refreshDay);
     window.removeEventListener("fieldlens:records-changed", syncRecords);
   };
 }
