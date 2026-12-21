@@ -1,11 +1,15 @@
 const themeKey = "fieldlens.ui.theme.v1";
 const screenKey = "fieldlens.screen.preferences.v1";
 const themes = [
-  ["classic", "经典浅色"],
-  ["field", "田野青绿"],
-  ["dark", "深色"],
-  ["sand", "暖砂"],
-  ["system", "跟随系统"],
+  ["classic", "经典浅色", "瓷白与松绿，日常巡检"],
+  ["field", "田野青绿", "深绿导航，浅青底色"],
+  ["lake", "湖畔蓝", "蓝灰导航，适合查看表格"],
+  ["sand", "暖砂", "麦色纸面，适合阅读"],
+  ["clay", "赤陶", "陶红与米白，暖调高对比"],
+  ["orchid", "藤萝紫", "浅藤紫与墨紫，柔和明亮"],
+  ["dark", "深色", "炭灰与松绿，夜间使用"],
+  ["midnight", "深海夜色", "深蓝与冰蓝，适合暗室"],
+  ["system", "跟随系统", "随设备切换经典浅色和深色"],
 ];
 let selectedTheme = "classic";
 let skinDialog, skinOpener;
@@ -35,11 +39,17 @@ function applyTheme(value) {
         : "classic"
       : selectedTheme;
   document.documentElement.dataset.uiTheme = theme;
+  document.documentElement.dataset.tone =
+    theme === "dark" || theme === "midnight" ? "dark" : "light";
   document.querySelectorAll("[data-ui-theme-select]").forEach((select) => {
     select.value = selectedTheme;
   });
   skinDialog?.querySelectorAll("[data-skin-choice]").forEach((input) => {
     input.checked = input.value === selectedTheme;
+  });
+  document.querySelectorAll("[data-skin-open]").forEach((button) => {
+    const label = themes.find(([id]) => id === selectedTheme)[1];
+    button.title = `界面换肤，当前为${label}`;
   });
 }
 
@@ -67,14 +77,19 @@ function openSkinPanel(opener) {
   skinDialog = document.createElement("dialog");
   skinDialog.className = "record-dialog skin-dialog";
   skinDialog.setAttribute("aria-labelledby", "skin-title");
-  const descriptions = {
-    classic: "中性灰白与深绿主操作，适合日常使用",
-    field: "浅绿底色，保留田野气息",
-    dark: "深色背景，适合夜间查看",
-    sand: "暖色背景，柔和的棕色主操作",
-    system: "随设备的浅色或深色设置变化",
-  };
-  skinDialog.innerHTML = `<div class="panel-heading"><h2 id="skin-title">界面换肤</h2><button class="button outlined" id="skin-close">关闭</button></div><div class="skin-body"><p class="field-help">选择后立即预览，当前图片、记录和输入会保留。</p><fieldset class="skin-options"><legend>选择皮肤</legend>${themes.map(([value, label]) => `<label class="skin-card"><input type="radio" name="fieldlens-skin" value="${value}" data-skin-choice/><span class="skin-preview skin-preview--${value}" aria-hidden="true"><i></i><span><b></b><em></em><em></em></span></span><strong>${label}</strong><small>${descriptions[value]}</small></label>`).join("")}</fieldset><p id="skin-status" role="status">设置保存在当前浏览器，可随时更换。</p></div><div class="skin-footer"><button class="button outlined" id="skin-reset">恢复默认</button><button class="button primary" id="skin-done">完成</button></div>`;
+  const preview = (palette) => `<span class="skin-preview" data-palette="${palette}" aria-hidden="true">
+    <i class="mini-nav"><i></i><i></i><i></i></i>
+    <span class="mini-main"><i class="mini-head"></i><i class="mini-chart"><i></i><i></i><i></i><i></i><i></i><i></i></i><i class="mini-list"></i></span>
+  </span>`;
+  skinDialog.innerHTML = `<div class="panel-heading"><h2 id="skin-title">界面换肤</h2><button class="text-button" id="skin-close">关闭</button></div>
+    <div class="skin-body"><fieldset class="skin-options"><legend>选择主题</legend>
+      ${themes.map(([value, label, description]) => `<label class="skin-card">
+        <input type="radio" name="fieldlens-skin" value="${value}" data-skin-choice/>
+        <span class="skin-sample">${value === "system" ? preview("classic") + preview("dark") : preview(value)}</span>
+        <strong>${label}</strong><small>${description}</small>
+      </label>`).join("")}
+    </fieldset></div>
+    <div class="skin-footer"><button class="text-button" id="skin-reset">恢复默认</button><p id="skin-status" role="status">选择后立即应用，保留当前图片和输入。</p><button class="button primary" id="skin-done">完成</button></div>`;
   (document.fullscreenElement || document.body).append(skinDialog);
   applyTheme(selectedTheme);
   skinDialog
@@ -89,6 +104,9 @@ function openSkinPanel(opener) {
     closeSkinPanel();
   });
   skinDialog.showModal();
+  const current = skinDialog.querySelector("input:checked");
+  current.focus({ preventScroll: true });
+  current.closest("label").scrollIntoView({ block: "nearest" });
 }
 
 export function initializeAppearance() {
@@ -104,8 +122,14 @@ export function initializeAppearance() {
   });
 }
 
+export function skinButton() {
+  const label = themes.find(([id]) => id === selectedTheme)[1];
+  return `<button class="text-button" type="button" data-skin-open aria-haspopup="dialog" title="界面换肤，当前为${label}">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.6-3.2l-.3-.4a2 2 0 0 1 1.6-3.2h1.7C23 14.2 21.7 3 12 3Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="13" r="1.45"/><circle cx="8.4" cy="8.6" r="1.45"/><circle cx="12.8" cy="7.3" r="1.45"/><circle cx="16.8" cy="10" r="1.45"/></g></svg>换肤</button>`;
+}
+
 export function themeControl(id) {
-  return `<div class="theme-switcher"><label class="theme-control" for="${id}"><span>界面</span><select id="${id}" data-ui-theme-select>${themes.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></label><button class="text-button" type="button" data-skin-open>换肤</button></div>`;
+  return `<div class="theme-switcher"><label class="theme-control" for="${id}"><span>界面</span><select id="${id}" data-ui-theme-select>${themes.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></label>${skinButton()}</div>`;
 }
 
 export function bindThemeControls(root) {

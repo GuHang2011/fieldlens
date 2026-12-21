@@ -1,20 +1,4 @@
 @media screen {
-  :root[data-ui-theme="sand"] {
-    --primary: #9c642e;
-    --primary-light: #f6ecdd;
-    --ui-accent: #98602b;
-    --ui-accent-hover: #7d4e23;
-    --ui-link: #895728;
-    --ui-page: #f6f2eb;
-    --ui-soft: #faf6ef;
-    --fill-light: #f8f3eb;
-    --border: #dcd1c2;
-    --border-light: #e5dccf;
-    --border-lighter: #eee6db;
-    --text-primary: #493d30;
-    --text-regular: #685a49;
-    --muted: #7d6d58;
-  }
   :root[data-ui-theme="sand"]
     :is(.capability-banner, .login-story, .results-summary) {
     background: #f6ecdd;
@@ -157,69 +141,6 @@
     line-height: 1.7;
     color: var(--text-regular);
   }
-  .skin-preview {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    --swatch-bg: #f0f4fa;
-    --swatch-side: #fff;
-    --swatch-card: #fff;
-    --swatch-accent: #2874bd;
-    display: flex;
-    height: 90px;
-    gap: 8px;
-    padding: 8px;
-    background: var(--swatch-bg);
-    border: 1px solid #7d8b9b33;
-    border-radius: 4px;
-  }
-  .skin-preview--field {
-    --swatch-bg: #e8f1e6;
-    --swatch-accent: #287c60;
-  }
-  .skin-preview--dark {
-    --swatch-bg: #121b26;
-    --swatch-side: #283547;
-    --swatch-card: #283547;
-    --swatch-accent: #78b8fa;
-  }
-  .skin-preview--sand {
-    --swatch-bg: #f3e9da;
-    --swatch-accent: #98602b;
-  }
-  .skin-preview--system {
-    --swatch-bg: #e6eaf0;
-    --swatch-side: #283547;
-    --swatch-accent: #8097ad;
-  }
-  .skin-preview > i {
-    width: 20%;
-    border-radius: 2px;
-    background: var(--swatch-side);
-    border-top: 5px solid var(--swatch-accent);
-  }
-  .skin-preview > span {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px;
-    flex: 1;
-  }
-  .skin-preview b {
-    grid-column: 1 / -1;
-    height: 12px;
-    background: var(--swatch-accent);
-    border-radius: 2px;
-  }
-  .skin-preview em {
-    background: var(--swatch-card);
-    border-radius: 2px;
-  }
-  #skin-status {
-    font-size: 12px;
-    line-height: 1.8;
-    color: var(--muted);
-    margin: 20px 0 0;
-    min-height: 22px;
-  }
   .skin-footer,
   .camera-footer {
     display: flex;
@@ -294,7 +215,7 @@
   .camera-dialog:is([data-phase="error"], [data-phase="idle"]) .camera-status {
     margin-top: 0;
   }
-  :root[data-ui-theme="dark"]
+  :root[data-tone="dark"]
     .camera-dialog[data-phase="error"]
     .camera-status {
     color: #f0a4a4;
@@ -321,12 +242,6 @@
     }
     .skin-card {
       padding: 10px;
-    }
-    .skin-preview {
-      height: 74px;
-    }
-    .skin-card small {
-      min-height: 40px;
     }
     .skin-footer,
     .camera-footer {

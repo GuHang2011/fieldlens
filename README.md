@@ -8,7 +8,7 @@
 
 拍照检测 · 界面换肤 · 区域复核 · 账号登录 · 巡检大屏 · 复核助手（可选平台 AI）
 
-[产品首页](https://guhang2011.github.io/fieldlens/?v=1.12.0) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1&v=1.12.0#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
+[产品首页](https://guhang2011.github.io/fieldlens/?v=1.13.0) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.0#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-526b40)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES_Modules-c4d58b)
@@ -16,9 +16,11 @@
 
 </div>
 
-[![禾镜 v1.11.0 产品首页](docs/screenshots/v1.11.0-20261219/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.12.0)
+[![禾镜 v1.13.0 产品首页](docs/screenshots/v1.13.0/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.13.0)
 
-当前版本 v1.12.0。在[检测记录](https://guhang2011.github.io/fieldlens/?demo=1&v=1.12.0#history)中，打开「两次记录对比」，选好第一条记录后可只看同一地块的其他记录。查看[新版对比界面、A4 报告和逐项测试结果](docs/RELEASE_1.12.0.md)。首页和下方主要界面截图沿用 v1.11.0 的预置演示案例。
+当前版本 v1.13.0。在首页点「换肤」，即可预览八套主题。查看[配色、手机界面及大屏图表](docs/RELEASE_1.13.0.md)。
+
+[![主题预览和跟随系统](docs/screenshots/v1.13.0/picker.webp)](docs/RELEASE_1.13.0.md)
 
 <details>
 <summary>查看检测工作台、记录管理、巡检大屏与复核助手</summary>
@@ -27,25 +29,25 @@
 
 预置案例与固定标注，仅展示检测、缩放及复核流程。
 
-[![检测工作台：叶片示例、检测区域和结果列表](docs/screenshots/v1.11.0-20261219/workspace.webp)](docs/screenshots/v1.11.0-20261219/workspace.webp)
+[![检测工作台：叶片示例、检测区域和结果列表](docs/screenshots/v1.13.0/workspace.webp)](docs/screenshots/v1.13.0/workspace.webp)
 
 ### 检测记录
 
-12 条演示巡检记录，支持待办入口、筛选标签、排序、跨页勾选与连续复核。截图选中两条记录，报告、CSV 与对比使用所选范围。
+12 条演示巡检记录，支持待办入口、筛选标签、排序、跨页勾选与连续复核。勾选后，报告、CSV 与对比使用所选范围。
 
-[![检测记录：筛选、复核状态与复查待办](docs/screenshots/v1.11.0-20261219/records.webp)](docs/screenshots/v1.11.0-20261219/records.webp)
+[![检测记录：筛选、复核状态与复查待办](docs/screenshots/v1.13.0/records.webp)](docs/screenshots/v1.13.0/records.webp)
 
 ### 巡检大屏
 
 演示空间内展示巡检数量、趋势、区域分类与复查任务，可选择时间范围、视距并切换配色。
 
-[![巡检大屏的每日记录与区域类别](docs/screenshots/v1.11.0-20261219/dashboard.webp)](docs/screenshots/v1.11.0-20261219/dashboard.webp)
+[![巡检大屏的每日记录与区域类别](docs/screenshots/v1.13.0/dashboard.webp)](docs/screenshots/v1.13.0/dashboard.webp)
 
 ### 复核助手
 
 截图展示内置操作答疑，不调用语言模型；记录整理采用本地规则，平台 AI 为可选接入。
 
-[![复核助手：操作答疑、本地整理与可选平台 AI](docs/screenshots/v1.11.0-20261219/assistant.webp)](docs/screenshots/v1.11.0-20261219/assistant.webp)
+[![复核助手：操作答疑、本地整理与可选平台 AI](docs/screenshots/v1.13.0/assistant.webp)](docs/screenshots/v1.13.0/assistant.webp)
 
 </details>
 
@@ -53,7 +55,9 @@
 
 禾镜 FieldLens 将图片、检测框、置信度与巡检记录组织在同一个工作台中，为作物叶片的辅助筛查提供可复核的视觉界面。它适合计算机视觉课程展示、农业视觉原型验证和个人项目作品集。
 
-本项目参考提供的作物病害检测项目的**业务场景**，重新实现前端与图片推理接口。v1.9.0 采用农业场景首页与简洁的业务布局，统一字号、表格、表单及多色状态。正文 16px、主要操作与表格 15px、辅助文字 14px，保留浅色、青绿、深色与暖砂主题。宽屏显示图片、参数、结果三列；手机记录采用卡片，详情分为区域复核、样本信息、复查安排和 AI 辅助四个标签，保存区固定显示，横屏等矮视口改为弹窗整体滚动。样式独立实现，没有引入组件库。参考与验证见 [界面设计](docs/PRODUCT_DESIGN.md)。
+本项目参考提供的作物病害检测项目的**业务场景**，重新实现前端与图片推理接口。v1.9.0 采用农业场景首页与简洁的业务布局，统一字号、表格、表单及多色状态。正文 16px、主要操作与表格 15px、辅助文字 14px，现有八套主题。宽屏显示图片、参数、结果三列；手机记录采用卡片，详情分为区域复核、样本信息、复查安排和 AI 辅助四个标签，保存区固定显示，横屏等矮视口改为弹窗整体滚动。样式独立实现，没有引入组件库。参考与验证见 [界面设计](docs/PRODUCT_DESIGN.md)。
+
+v1.12.0 可在[检测记录](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.0#history)对比同一地块的两次巡检。查看[对比界面、A4 报告和逐项测试结果](docs/RELEASE_1.12.0.md)。
 
 v1.11.0 可从工作台进入[今日待办](https://guhang2011.github.io/fieldlens/?demo=1&v=1.11.0#history?task=today)，点击复查日期调整安排。列表支持按复查原因、处理说明和区域备注查找记录。工作台和详情修改同一字段时，冲突提示会保留草稿并暂停覆盖。详见[复查与草稿保护](docs/RELEASE_1.11.0.md)。
 
@@ -95,7 +99,7 @@ v1.9.1 补充首页使用问答，统一“复核助手”入口。手机端操�
 
 | 能力 | 当前版本 |
 | --- | --- |
-| 视觉与品牌 | 农业场景首页、清晰的业务导航、分级字号与多色状态，四套主题 |
+| 视觉与品牌 | 农业场景首页、清晰的业务导航、分级字号与多色状态，八套主题 |
 | 图像导入 | JPG / PNG / WebP；选择或拖放；10 MB / 2500 万像素限制 |
 | 摄像头拍照 | 实时预览、摄像头选择、拍照确认与重拍；系统相机 / 照片回退 |
 | 图形化 YOLO 检测 | 本地 Python API，归一化检测框，自动处理 EXIF 方向 |
@@ -113,7 +117,7 @@ v1.9.1 补充首页使用问答，统一“复核助手”入口。手机端操�
 | 操作反馈 | 重复保存保护、清除图片、取消等待、服务状态与运行指南 |
 | 用户登录 | 管理员命令行开通账号、服务端验证、会话撤销；公开站点提供演示入口 |
 | 数据大屏 | 近 7 / 30 天记录、三档视距、专注展示、双屏轮播及全屏 |
-| UI 换肤 | 经典浅色、田野青绿、深色、暖砂及跟随系统；可视预览、恢复默认、本机记忆与跨标签同步 |
+| UI 换肤 | 经典浅色、田野青绿、湖畔蓝、暖砂、赤陶、藤萝紫、深色、深海夜色。支持跟随系统、预览、恢复默认和跨标签同步 |
 | 引导助手 | 六步操作说明、位置定位、完成状态和随时重看，无需 AI 配置 |
 | 在线展示 | 免登录演示中心、12 条预置案例、独立空间、重置与分享；GitHub Pages 静态部署 |
 | 项目介绍 | 内置「项目说明」页、部署说明、来源说明与验证记录 |
@@ -143,7 +147,7 @@ npm run preview
 
 ## 换肤与拍照
 
-右上角点击「换肤」，可预览四种配色，或选择「跟随系统」。切换立即生效并记住选择，不清空图片、记录或表单草稿；可一键恢复默认。
+在首页或工作台点击「换肤」，可预览八套配色，或选择「跟随系统」。切换立即生效并记住选择，不清空图片、记录或表单草稿；可一键恢复默认。
 
 图像检测页点击「摄像头拍照」，允许浏览器访问后取景，点击「拍照」并确认「使用这张照片」。支持重拍和摄像头选择；拍照完成、关闭或离开页面会释放设备。照片只在确认后放入工作台，点击「开始检测」才发送到已配置的本地 YOLO 服务，公开静态页仅支持预览。
 

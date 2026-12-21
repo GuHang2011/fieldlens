@@ -11,6 +11,8 @@ import "./demo.css";
 import "./helper.css";
 import "./product-ui.css";
 import "./home.css";
+import "./themes.css";
+import "./dashboard-themes.css";
 import { renderHome } from "./home-view.js";
 import { renderHelper } from "./helper-view.js";
 import { createDemoSession } from "./demo-session.js";
@@ -44,6 +46,12 @@ import {
 } from "./domain.js";
 
 const icons = {
+  home: '<path d="M3.5 10 12 3l8.5 7v10H15v-6H9v6H3.5Z"/>',
+  workspace: '<path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4"/><path d="M8 15c0-6 3-7 8-7 0 5-1 8-8 7Zm0 0 4-4"/>',
+  dashboard: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6m-3-3v3m-6-7v-2m4 2V8m4 6v-4m4 4V7"/>',
+  assistant: '<path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/><path d="M7 9h10m-10 4h6"/>',
+  demo: '<circle cx="12" cy="12" r="9"/><path d="M10 8v8l6-4Z"/>',
+  guide: '<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
   scan: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M2 8V2h6m8 0h6v6M2 16v6h6m8 0h6v-6M8 12h8"/>',
   leaf: '<path d="M5 19C-1 6 10 2 21 3c1 12-7 20-16 16Zm0 0L15 9"/>',
   history: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-5v6l4 2"/>',
@@ -134,19 +142,19 @@ function shell() {
   app.innerHTML = `<aside class="sidebar">
     <a class="brand" href="#home" aria-label="禾镜首页"><img src="./favicon.svg" alt=""/><span>禾镜 <b>FieldLens</b><small>作物视觉巡检</small></span></a>
     <button type="button" class="navigation-toggle" id="navigation-toggle" aria-expanded="false" aria-controls="primary-navigation">更多菜单 <span aria-hidden="true">☰</span></button><nav id="primary-navigation" aria-label="主导航">
-      <button data-view="home">${icon("leaf")}<span>首页</span></button>
+      <button data-view="home">${icon("home")}<span>首页</span></button>
       <div class="nav-caption">巡检工作</div>
-      <button data-view="workspace">${icon("scan")}<span>图像检测</span></button>
+      <button data-view="workspace">${icon("workspace")}<span>图像检测</span></button>
       <button data-view="history">${icon("history")}<span>检测记录</span></button>
-      <button data-view="dashboard">${icon("target")}<span>数据大屏</span></button>
-      <button data-view="assistant">${icon("info")}<span>复核助手</span></button>
+      <button data-view="dashboard">${icon("dashboard")}<span>数据大屏</span></button>
+      <button data-view="assistant">${icon("assistant")}<span>复核助手</span></button>
       <div class="nav-caption">使用帮助</div>
-      <button data-view="demo">${icon("leaf")}<span>在线演示</span></button>
-      <button data-view="guide">${icon("target")}<span>运行指南</span></button>
+      <button data-view="demo">${icon("demo")}<span>在线演示</span></button>
+      <button data-view="guide">${icon("guide")}<span>运行指南</span></button>
       <button data-view="about">${icon("info")}<span>项目说明</span></button>
     </nav>
     <a class="source-link" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">GitHub 仓库 ${icon("arrow")}</a>
-    <div class="sidebar-footer">FieldLens <span>v1.12.0</span></div>
+    <div class="sidebar-footer">FieldLens <span>v1.13.0</span></div>
   </aside>
   <div class="main-shell"><header class="topbar"><div class="breadcrumb" aria-label="当前位置"><span id="breadcrumb-group">检测管理</span><span aria-hidden="true">/</span><strong id="breadcrumb">图像检测</strong></div><div class="topbar-actions">${themeControl("ui-theme")}<button class="text-button" id="onboarding-open">操作引导</button>${demoActive ? '<span class="account-label demo-account-label">免登录演示</span>' : `<a class="account-label" href="#login">${escape(access.label())}</a>${access.user ? '<button class="text-button" id="logout">退出</button>' : '<a class="text-button" href="#login">登录</a>'}`} <span class="local-badge">${apiEnabled ? "本地运行" : "在线演示"}</span></div></header><main id="main"></main><footer class="page-footer">禾镜 FieldLens · 作物视觉巡检工作台</footer></div>
   <div id="toast" role="status" class="toast" hidden></div>`;
@@ -248,7 +256,7 @@ function render() {
     ? "检测管理"
     : "使用帮助";
   const main = document.querySelector("#main");
-  if (state.view === "home") renderHome(main, { apiEnabled, enterDemo });
+  if (state.view === "home") renderHome(main, { apiEnabled, enterDemo, icon });
   else if (state.view === "workspace") renderWorkspace(main);
   else if (state.view === "history") disposeView = renderHistory(main);
   else if (state.view === "assistant")
@@ -1091,7 +1099,7 @@ $env:FIELDLENS_MODEL = 'D:\models\crop-detect.pt'
 
 function renderAbout(main) {
   main.innerHTML = `<section class="page-heading"><div><h1>项目说明</h1><p>功能说明、运行方式与开源许可。</p></div></section>
-  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.12.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
+  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.13.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
 }
 
 let toastTimer;

@@ -6,92 +6,18 @@
     --type-control: 15px;
     --type-meta: 14px;
     --type-small: 13px;
-    --radius-control: 4px;
-    --radius-surface: 6px;
-    --radius-dialog: 8px;
+    --radius-control: 6px;
+    --radius-surface: 10px;
+    --radius-dialog: 12px;
     --radius-badge: 2px;
     font-family: var(--font-ui);
     line-height: 1.6;
-    --primary: #45684d;
-    --primary-light: #e1e8dc;
-    --ui-accent: #355b40;
-    --ui-accent-hover: #294a34;
-    --ui-link: #3e654b;
-    --ui-surface: #fffdf8;
-    --ui-soft: #eeece2;
-    --ui-page: #f0eee6;
-    --text-primary: #26362b;
-    --text-regular: #506052;
-    --muted: #657365;
-    --border: #c8c8b8;
-    --border-light: #d8d8ca;
-    --border-lighter: #e6e5d9;
-    --fill-light: #f4f1e8;
-    --product-sidebar: #e8e6dc;
     --product-shadow: none;
     --screen-bg: #181c1a;
     --screen-surface: #222824;
     --screen-control: #303832;
     color: var(--text-primary);
     background: var(--ui-page);
-  }
-  :root[data-ui-theme="field"] {
-    --primary: #37634d;
-    --primary-light: #dce8dc;
-    --ui-accent: #2e5a47;
-    --ui-accent-hover: #234b38;
-    --ui-link: #315c4a;
-    --ui-page: #edf0e7;
-    --ui-surface: #fbfcf6;
-    --ui-soft: #e6ecdf;
-    --product-sidebar: #e5eadf;
-    --border: #c4d0c0;
-    --border-light: #d2dece;
-    --border-lighter: #e1e8db;
-    --fill-light: #eff2e8;
-    --text-primary: #23362c;
-    --text-regular: #4d6253;
-    --muted: #5e7162;
-  }
-  :root[data-ui-theme="sand"] {
-    --primary: #936135;
-    --primary-light: #efe4d3;
-    --ui-accent: #79522e;
-    --ui-accent-hover: #654328;
-    --ui-link: #78502e;
-    --ui-page: #f0eade;
-    --ui-surface: #fdfaf3;
-    --ui-soft: #ede5d7;
-    --product-sidebar: #eae2d5;
-    --text-primary: #3b3024;
-    --text-regular: #665847;
-    --muted: #766954;
-    --border: #d4c6b1;
-    --border-light: #e0d4c0;
-    --border-lighter: #ebe3d5;
-    --fill-light: #f4eee2;
-    --screen-bg: #25231f;
-    --screen-surface: #302d26;
-    --screen-control: #413b31;
-  }
-  :root[data-ui-theme="dark"] {
-    --primary: #a5c39d;
-    --primary-light: #2d3b2e;
-    --ui-accent: #496e4c;
-    --ui-accent-hover: #527653;
-    --ui-link: #b4d0aa;
-    --ui-surface: #20241f;
-    --ui-soft: #2c2c2e;
-    --ui-page: #171a16;
-    --product-sidebar: #1d211b;
-    --text-primary: #f0f0e6;
-    --text-regular: #c5c9bb;
-    --muted: #a9ae9f;
-    --border: #4a5045;
-    --border-light: #343a31;
-    --border-lighter: #2b3129;
-    --fill-light: #292d26;
-    --product-shadow: none;
   }
   body {
     -webkit-font-smoothing: antialiased;
@@ -104,7 +30,7 @@
     font-size: 14px;
     color: #a83232;
   }
-  :root[data-ui-theme="dark"] #filter-error {
+  :root[data-tone="dark"] #filter-error {
     color: #f1c894;
   }
   .navigation-toggle { display: none; }
@@ -822,18 +748,6 @@
   :root[data-ui-theme] .skin-card {
     border-radius: var(--radius-surface);
   }
-  .skin-preview {
-    border-radius: var(--radius-control);
-    --swatch-bg: #f5f5f7;
-    --swatch-side: #fafafa;
-    --swatch-accent: #315a43;
-  }
-  .skin-preview--dark {
-    --swatch-bg: #19191b;
-    --swatch-side: #202022;
-    --swatch-card: #242426;
-    --swatch-accent: #9ac8a9;
-  }
   .demo-intro h2 {
     line-height: 1.35;
     font-size: 36px;
@@ -1076,7 +990,7 @@
     --tone-record-bg: #ebe5ef;
     --tone-danger: #a23e37;
   }
-  :root[data-ui-theme="dark"] {
+  :root[data-tone="dark"] {
     --tone-info: #a8cbe3;
     --tone-info-bg: #27353c;
     --tone-warning: #e8c28b;
