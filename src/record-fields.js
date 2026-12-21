@@ -65,6 +65,21 @@ export function readSample(container, previous) {
           : "未填写采集时间";
   return normalizeSample(result);
 }
+// Keep filenames visible for repeat visits to the same sample. Show the
+// record ID only when even the filename and timestamp are identical.
+export function recordOptions(records, selectedId) {
+  const labels = records.map((r) =>
+    [r.sample?.code, r.name, new Date(r.date).toLocaleString("zh-CN"), r.sample?.batch]
+      .filter(Boolean).join(" · "),
+  );
+  return records.map((r, i) => {
+    const label = labels[i];
+    const duplicate = labels.indexOf(label) !== labels.lastIndexOf(label);
+    const text = duplicate ? `${label} · ID ${r.id}` : label;
+    return `<option value="${escapeHTML(r.id)}" ${r.id === selectedId ? "selected" : ""}>${escapeHTML(text)}</option>`;
+  }).join("");
+}
+
 export function followUpFields(value, records, currentId) {
   const task = normalizeFollowUp(value);
   return `<fieldset class="followup-fields" aria-label="复查安排">
@@ -85,14 +100,8 @@ export function followUpFields(value, records, currentId) {
     )
     .join(
       "",
-    )}</select></label><label>关联新检测记录<select id="followup-link"><option value="">暂不关联</option>${records
-    .filter((r) => r.id !== currentId)
-    .map(
-      (r) =>
-        `<option value="${escapeHTML(r.id)}" ${task?.linkedRecordId === r.id ? "selected" : ""}>${escapeHTML(r.sample?.code || r.name)} · ${escapeHTML(r.sample?.batch || "未分批")}</option>`,
-    )
-    .join(
-      "",
+    )}</select></label><label>关联新检测记录<select id="followup-link"><option value="">暂不关联</option>${recordOptions(
+      records.filter((r) => r.id !== currentId), task?.linkedRecordId,
     )}${task?.linkedRecordId && !records.some((r) => r.id === task.linkedRecordId) ? `<option selected value="${escapeHTML(task.linkedRecordId)}">关联记录未在此浏览器中（保留 ID）</option>` : ""}</select></label></div><label class="dialog-label">处理说明 / 复查备注<textarea id="followup-note" rows="2" maxlength="1000">${escapeHTML(task?.note)}</textarea></label><p class="field-help">按本机日期显示待办。需要结束复查时，请将任务状态改为已完成或已取消。</p></div></fieldset>`;
 }
 export function readFollowUp(container) {

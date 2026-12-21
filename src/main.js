@@ -146,7 +146,7 @@ function shell() {
       <button data-view="about">${icon("info")}<span>项目说明</span></button>
     </nav>
     <a class="source-link" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">GitHub 仓库 ${icon("arrow")}</a>
-    <div class="sidebar-footer">FieldLens <span>v1.11.0</span></div>
+    <div class="sidebar-footer">FieldLens <span>v1.12.0</span></div>
   </aside>
   <div class="main-shell"><header class="topbar"><div class="breadcrumb" aria-label="当前位置"><span id="breadcrumb-group">检测管理</span><span aria-hidden="true">/</span><strong id="breadcrumb">图像检测</strong></div><div class="topbar-actions">${themeControl("ui-theme")}<button class="text-button" id="onboarding-open">操作引导</button>${demoActive ? '<span class="account-label demo-account-label">免登录演示</span>' : `<a class="account-label" href="#login">${escape(access.label())}</a>${access.user ? '<button class="text-button" id="logout">退出</button>' : '<a class="text-button" href="#login">登录</a>'}`} <span class="local-badge">${apiEnabled ? "本地运行" : "在线演示"}</span></div></header><main id="main"></main><footer class="page-footer">禾镜 FieldLens · 作物视觉巡检工作台</footer></div>
   <div id="toast" role="status" class="toast" hidden></div>`;
@@ -295,6 +295,8 @@ function primaryAction() {
     };
   if (!apiEnabled) return { label: "本地运行后可检测", disabled: true };
   if (!state.file) return { label: "请先选择图片", disabled: true };
+  if (state.status === "missingYolo")
+    return { label: "请先安装 YOLO 依赖", disabled: true };
   if (state.status !== "ready")
     return { label: "请先连接模型服务", disabled: true };
   return { label: "开始检测", disabled: false };
@@ -495,6 +497,7 @@ function serviceLabel() {
     checking: "正在检查本地服务",
     offline: "本地服务未连接",
     missing: "服务在线 · 尚未配置模型",
+    missingYolo: "服务在线 · 缺少 YOLO 依赖",
     ready: `YOLO 已就绪 · ${escape(state.model)}`,
   }[state.status];
 }
@@ -798,7 +801,7 @@ async function checkService() {
     if (!data || typeof data.ready !== "boolean" ||
       (data.model != null && (typeof data.model !== "string" || data.model.length > 200)))
       throw new Error();
-    state.status = data.ready ? "ready" : "missing";
+    state.status = data.ready ? "ready" : data.code === "missing_yolo" ? "missingYolo" : "missing";
     state.model = data.model?.trim() || "自定义模型";
   } catch {
     if (token !== serviceCheckToken) return;
@@ -1083,12 +1086,12 @@ function renderGuide(main) {
 $env:FIELDLENS_MODEL = 'D:\models\crop-detect.pt'
 .\.venv\Scripts\python.exe -m server.app`;
   const unix = `python3 -m venv .venv\n.venv/bin/python -m pip install -r server/requirements-yolo.txt\nFIELDLENS_MODEL=/absolute/path/crop-detect.pt .venv/bin/python -m server.app`;
-  main.innerHTML = `<section class="page-heading"><div><h1>运行指南</h1><p>在线体验与本地模型检测的使用方式。</p></div></section><section class="panel guide-panel"><div class="panel-heading"><h2>先选择使用方式</h2></div><div class="guide-body"><div class="guide-options"><div><h3>只体验操作</h3><p>加载示例后，可调节阈值、缩放图片、导出标注图，并在记录中填写复核备注。无需安装环境，示例结果为预设数据。</p><a class="button primary" href="#workspace">返回工作台</a></div><div><h3>识别自己的图片</h3><p>需要在电脑上运行前端和 Python 服务，并提供有授权的作物病害目标检测权重。在线静态页面不运行 YOLO。</p><a class="button outlined" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">下载项目源码</a></div></div><ol class="setup-steps"><li><h3>准备环境和模型</h3><p>Node.js 22.12+、Python 3.12。下载源码后进入项目目录，准备经授权的 YOLO 目标检测权重；普通 COCO 模型不能用于识别作物病害。</p></li><li><h3>启动模型服务</h3><p>将命令中的权重路径替换为实际路径。安装 YOLO 会下载 PyTorch 等依赖。</p><details open><summary>Windows PowerShell</summary><pre><code>${escape(windows)}</code></pre></details><details><summary>macOS / Linux</summary><pre><code>${escape(unix)}</code></pre></details></li><li><h3>另开终端启动前端</h3><pre><code>npm ci\nnpm run dev</code></pre><p>打开终端显示的地址。页面显示“YOLO 已就绪”后，上传图片并开始检测。</p></li></ol><div class="demo-note">${icon("info")}<span>提示未连接：检查 Python 服务是否在 5050 端口运行。提示未配置模型：检查 FIELDLENS_MODEL 路径并重启服务。推理失败：检查权重是否为目标检测模型及服务日志。</span></div><a class="text-button" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">查看完整部署文档</a></div></section><section class="panel guide-panel"><div class="panel-heading"><h2>接入 AI 平台</h2><span class="badge">可选功能</span></div><div class="guide-body"><p>兼容 Chat Completions 接口的文字模型，包括 DeepSeek 等。YOLO 继续负责检测；AI 根据记录文字整理复核要点和巡检摘要。</p><ol><li>在 Python 服务端设置 FIELDLENS_AI_BASE_URL、FIELDLENS_AI_MODEL 和 FIELDLENS_AI_API_KEY，重启服务。</li><li>打开“复核助手 → 平台 AI”，选择记录并检查配置；详情中的 AI 辅助也可使用。</li><li>核对发送内容预览后提交问题，回答可另存为 TXT。</li></ol><p>密钥只放在服务端，不写入网页或备份。在线展示版不发送 AI 请求；未配置 AI 也能使用检测与记录功能。</p><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/AI_PLATFORM.md" target="_blank" rel="noopener">查看 DeepSeek 与通用平台配置示例</a></div></section>`;
+  main.innerHTML = `<section class="page-heading"><div><h1>运行指南</h1><p>在线体验与本地模型检测的使用方式。</p></div></section><section class="panel guide-panel"><div class="panel-heading"><h2>先选择使用方式</h2></div><div class="guide-body"><div class="guide-options"><div><h3>只体验操作</h3><p>加载示例后，可调节阈值、缩放图片、导出标注图，并在记录中填写复核备注。无需安装环境，示例结果为预设数据。</p><a class="button primary" href="#workspace">返回工作台</a></div><div><h3>识别自己的图片</h3><p>需要在电脑上运行前端和 Python 服务，并提供有授权的作物病害目标检测权重。在线静态页面不运行 YOLO。</p><a class="button outlined" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">下载项目源码</a></div></div><ol class="setup-steps"><li><h3>准备环境和模型</h3><p>Node.js 22.12+、Python 3.12。下载源码后进入项目目录，准备经授权的 YOLO 目标检测权重；普通 COCO 模型不能用于识别作物病害。</p></li><li><h3>启动模型服务</h3><p>将命令中的权重路径替换为实际路径。安装 YOLO 会下载 PyTorch 等依赖。</p><details open><summary>Windows PowerShell</summary><pre><code>${escape(windows)}</code></pre></details><details><summary>macOS / Linux</summary><pre><code>${escape(unix)}</code></pre></details></li><li><h3>另开终端启动前端</h3><pre><code>npm ci\nnpm run dev</code></pre><p>打开终端显示的地址。页面显示“YOLO 已就绪”后，上传图片并开始检测。</p></li></ol><div class="demo-note">${icon("info")}<span>提示未连接：检查 Python 服务是否在 5050 端口运行。提示缺少 YOLO 依赖：请在启动服务的 Python 环境中安装 server/requirements-yolo.txt 后重启。提示未配置模型：检查 FIELDLENS_MODEL 路径并重启服务。推理失败：检查权重是否为目标检测模型及服务日志。</span></div><a class="text-button" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">查看完整部署文档</a></div></section><section class="panel guide-panel"><div class="panel-heading"><h2>接入 AI 平台</h2><span class="badge">可选功能</span></div><div class="guide-body"><p>兼容 Chat Completions 接口的文字模型，包括 DeepSeek 等。YOLO 继续负责检测；AI 根据记录文字整理复核要点和巡检摘要。</p><ol><li>在 Python 服务端设置 FIELDLENS_AI_BASE_URL、FIELDLENS_AI_MODEL 和 FIELDLENS_AI_API_KEY，重启服务。</li><li>打开“复核助手 → 平台 AI”，选择记录并检查配置；详情中的 AI 辅助也可使用。</li><li>核对发送内容预览后提交问题，回答可另存为 TXT。</li></ol><p>密钥只放在服务端，不写入网页或备份。在线展示版不发送 AI 请求；未配置 AI 也能使用检测与记录功能。</p><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/AI_PLATFORM.md" target="_blank" rel="noopener">查看 DeepSeek 与通用平台配置示例</a></div></section>`;
 }
 
 function renderAbout(main) {
   main.innerHTML = `<section class="page-heading"><div><h1>项目说明</h1><p>功能说明、运行方式与开源许可。</p></div></section>
-  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.11.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
+  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.12.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
 }
 
 let toastTimer;

@@ -61,6 +61,7 @@ class ApiTest(unittest.TestCase):
 
     def test_oversize_and_disallowed_image(self):
         result = self.client.post("/api/detect", data={"image": (io.BytesIO(b"x" * (10 * 1024 * 1024 + 1)), "large.png")})
+        self.addCleanup(result.request.input_stream.close)
         self.assertEqual(result.status_code, 413)
         stream = io.BytesIO()
         Image.new("RGB", (10, 10)).save(stream, format="GIF")

@@ -189,6 +189,7 @@ export function recordsCSV(records) {
       "人工保留数",
       "疑似误检数",
       "区域复核意见",
+      "记录 ID",
     ],
   ];
   for (const r of records)
@@ -216,6 +217,7 @@ export function recordsCSV(records) {
       (r.regionReviews || [])
         .map((v) => `${v.key}：${REVIEW_LABELS[v.status]} ${v.note}`)
         .join("\n"),
+      r.id,
     ]);
   return "\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n");
 }

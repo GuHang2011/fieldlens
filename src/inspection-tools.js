@@ -1,4 +1,4 @@
-import { escapeHTML as esc } from "./record-fields.js";
+import { escapeHTML as esc, recordOptions } from "./record-fields.js";
 import {
   REVIEW_LABELS,
   regionKeys,
@@ -46,26 +46,30 @@ export function readRegionReviews(root, record) {
   });
 }
 
-function summary(record) {
+function summary(record, report = false) {
   const c = reviewCounts(record);
+  const sample = record.sample;
+  const task = record.followUp;
   return `<dl class="inspection-meta">${[
-    ["来源", source(record)],
-    ["采集时间", when(record.sample?.collectedAt)],
+    ["记录 ID", record.id],
+    ...(!report ? [["来源", source(record)], ["样本编号", sample?.code || "未填写"]] : []),
+    ["人工查看", record.reviewed ? "已查看" : "待复核"],
+    [sample?.timeSource === "entry" ? "录入时间" : "采集时间", when(sample?.collectedAt)],
     ["检测时间", when(record.date)],
-    ["样本编号", record.sample?.code || "未填写"],
-    [
-      "作物 / 地块",
-      [record.sample?.crop, record.sample?.plot].filter(Boolean).join(" / ") ||
-        "未填写",
-    ],
-    ["批次", record.sample?.batch || "未填写"],
-    ["模型", record.model || "未记录"],
+    ["作物", sample?.crop || "未填写"],
+    ["地块", sample?.plot || "未填写"],
+    ["巡检批次", sample?.batch || "未填写"],
     ["阈值", `${Math.round(record.threshold * 100)}%`],
+    ["模型", record.model || "未记录"],
     ["区域复核", `待确认 ${c.pending} · 保留 ${c.keep} · 疑似误检 ${c.reject}`],
-    ["复查", `${taskLabel(record.followUp)} ${record.followUp?.dueDate || ""}`],
-    ["备注", record.notes || "无"],
+    ["复查", [taskLabel(task), task?.dueDate].filter(Boolean).join(" ")],
+    task?.reason && ["复查原因", task.reason],
+    task?.linkedRecordId && ["关联记录 ID", task.linkedRecordId, true],
+    task?.note && ["处理说明", task.note, true],
+    record.notes && ["备注", record.notes, true],
   ]
-    .map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`)
+    .filter(Boolean)
+    .map(([label, value, wide]) => `<div${wide ? ' class="meta-wide"' : ""}><dt>${label}</dt><dd>${esc(value)}</dd></div>`)
     .join("")}</dl>`;
 }
 
@@ -92,15 +96,39 @@ export function openComparison(records) {
   if (records.length < 2) return;
   const dialog = makeDialog("两次记录对比");
   const body = dialog.querySelector(".dialog-body");
-  body.innerHTML = `<p class="field-help">请选择同一样本的两次记录。这里只对照检测数据，不按区域数量推算病情变化。原图未保存。</p><div class="compare-selectors">${["a", "b"].map((key, i) => `<label>记录 ${i + 1}<select id="compare-${key}">${records.map((r, j) => `<option value="${esc(r.id)}" ${i === j ? "selected" : ""}>${esc(r.sample?.code || r.name)} · ${esc(when(r.date))}</option>`).join("")}</select></label>`).join("")}</div><div id="compare-content" aria-live="polite"></div>`;
+  body.innerHTML = `<p class="field-help">建议选择同一样本的两次记录。原图未保存，区域数量不能代表病情变化。</p>
+    <div class="compare-selectors">
+      <label>记录 1<select id="compare-a">${recordOptions(records, records[0].id)}</select></label>
+      <label>记录 2<select id="compare-b"></select></label>
+    </div>
+    <label class="review-check compare-scope"><input type="checkbox" id="same-plot"/><span>记录 2 仅显示同一地块<span id="plot-hint"></span></span></label>
+    <div id="compare-content" aria-live="polite"></div>`;
+  const first = body.querySelector("#compare-a");
+  const second = body.querySelector("#compare-b");
+  const samePlot = body.querySelector("#same-plot");
+  const out = body.querySelector("#compare-content");
+  function updateOptions() {
+    const a = records.find(r => r.id === first.value);
+    const plot = a.sample?.plot;
+    body.querySelector("#plot-hint").textContent = plot ? `（${plot}）` : "（记录 1 未填写地块）";
+    const choices = samePlot.checked
+      ? records.filter(r => plot && r.id !== a.id && r.sample?.plot === plot)
+      : records;
+    const previous = second.value;
+    const selected = choices.find(r => r.id === previous) || choices.find(r => r.id !== a.id);
+    second.disabled = !choices.length;
+    second.innerHTML = recordOptions(choices, selected?.id);
+    if (!choices.length) {
+      out.textContent = plot
+        ? "当前范围内没有同一地块的其他记录。请更换记录 1 或取消地块限制。"
+        : "记录 1 未填写地块。请更换记录或取消地块限制。";
+      return;
+    }
+    refresh();
+  }
   function refresh() {
-    const a = records.find(
-      (r) => r.id === body.querySelector("#compare-a").value,
-    );
-    const b = records.find(
-      (r) => r.id === body.querySelector("#compare-b").value,
-    );
-    const out = body.querySelector("#compare-content");
+    const a = records.find(r => r.id === first.value);
+    const b = records.find(r => r.id === second.value);
     if (a.id === b.id) {
       out.innerHTML = '<p class="error">请选择两条不同的记录。</p>';
       return;
@@ -111,8 +139,9 @@ export function openComparison(records) {
     ];
     out.innerHTML = `${warnings.length ? `<div class="demo-note"><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}<div class="compare-columns">${[a, b].map((r, i) => `<section><h3>记录 ${i + 1} · ${esc(r.name)}</h3>${regionDiagram(r)}${summary(r)}</section>`).join("")}</div><h3>原始区域数量</h3><div class="table-scroll"><table><thead><tr><th>类别</th><th>记录 1</th><th>记录 2</th></tr></thead><tbody>${labels.map((label) => `<tr><td>${esc(label)}</td><td>${a.detections.filter((d) => d.label === label).length}</td><td>${b.detections.filter((d) => d.label === label).length}</td></tr>`).join("") || '<tr><td colspan="3">两条记录均无检测区域，不能据此判断作物健康。</td></tr>'}</tbody></table></div>`;
   }
-  body.querySelectorAll("select").forEach((el) => (el.onchange = refresh));
-  refresh();
+  first.onchange = samePlot.onchange = updateOptions;
+  second.onchange = refresh;
+  updateOptions();
   dialog.showModal();
   return dialog;
 }
@@ -122,14 +151,14 @@ export function reportHTML(records) {
     ["model", "模型检测记录"],
     ["demo", "预设演示记录（非模型推理）"],
   ];
-  return `<p>本次选定 ${records.length} 条 · 已人工查看 ${records.filter((r) => r.reviewed).length} 条 · 待复查 ${records.filter((r) => r.followUp?.status === "pending").length} 条</p><p>报告保留原始检测及人工意见，不构成病害确诊。未保存原图；位置示意不能替代图片。</p>${groups
+  return `<p>本次选定 ${records.length} 条 · 已人工查看 ${records.filter((r) => r.reviewed).length} 条 · 待复查 ${records.filter((r) => r.followUp?.status === "pending").length} 条</p><p>报告保留原始检测及人工意见，不含原图。检测结果仅供筛查，不能作为病害确诊依据。</p>${groups
     .map(([mode, title]) => {
       const items = records.filter((r) => r.mode === mode);
       return items.length
         ? `<section class="report-group"><h2>${title} · ${items.length} 条</h2>${items
             .map((r) => {
               const keys = regionKeys(r.detections);
-              return `<article class="report-record"><h3>${esc(r.sample?.code || r.name)} · ${esc(r.name)}</h3>${summary(r)}<p>已人工查看：${r.reviewed ? "是" : "否"} · 复查原因：${esc(r.followUp?.reason || "未安排")} · 处理说明：${esc(r.followUp?.note || "无")}</p><table><thead><tr><th>区域 / 类别</th><th>置信度</th><th>坐标</th><th>人工意见 / 说明</th></tr></thead><tbody>${
+              return `<article class="report-record"><h3>${esc([r.sample?.code, r.name].filter(Boolean).join(" · "))}</h3>${summary(r, true)}<table><thead><tr><th>区域 / 类别</th><th>置信度</th><th>坐标</th><th>人工意见 / 说明</th></tr></thead><tbody>${
                 r.detections
                   .map((d, i) => {
                     const review = r.regionReviews?.find(

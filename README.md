@@ -8,7 +8,7 @@
 
 拍照检测 · 界面换肤 · 区域复核 · 账号登录 · 巡检大屏 · 复核助手（可选平台 AI）
 
-[产品首页](https://guhang2011.github.io/fieldlens/?v=1.11.0) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
+[产品首页](https://guhang2011.github.io/fieldlens/?v=1.12.0) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1&v=1.12.0#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-526b40)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES_Modules-c4d58b)
@@ -16,9 +16,9 @@
 
 </div>
 
-[![禾镜 v1.11.0 产品首页](docs/screenshots/v1.11.0-20261219/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.11.0)
+[![禾镜 v1.11.0 产品首页](docs/screenshots/v1.11.0-20261219/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.12.0)
 
-当前版本 v1.11.0。首页与下方主要界面截图摄于 2026-12-19，使用预置演示案例。点击业务图片可查看原图。
+当前版本 v1.12.0。在[检测记录](https://guhang2011.github.io/fieldlens/?demo=1&v=1.12.0#history)中，打开「两次记录对比」，选好第一条记录后可只看同一地块的其他记录。查看[新版对比界面、A4 报告和逐项测试结果](docs/RELEASE_1.12.0.md)。首页和下方主要界面截图沿用 v1.11.0 的预置演示案例。
 
 <details>
 <summary>查看检测工作台、记录管理、巡检大屏与复核助手</summary>
@@ -105,8 +105,8 @@ v1.9.1 补充首页使用问答，统一“复核助手”入口。手机端操�
 | 复查待办 | 复查原因、计划日期、处理说明、关联记录；今日/逾期待办与完成/取消状态 |
 | 备份恢复 | 完整 JSON 备份、单条报告导入、预览校验、去重与逐条冲突选择 |
 | 逐区域复核 | 待确认、保留、疑似误检及说明；保留原始检测数据 |
-| 两次记录对比 | 样本属性、位置示意、区域数量和复核状态；模型/阈值/来源差异提示 |
-| 巡检报告 | 所选记录或全部筛选结果汇总、演示与模型分组、学院/课程字段、浏览器打印为 PDF |
+| 两次记录对比 | 在勾选或筛选范围内查找同一地块的记录，对照样本、区域和复核状态，提示模型、阈值和来源差异 |
+| 巡检报告 | 演示与模型分组，区分录入与采集时间，保留记录 ID 和关联记录 ID，支持 A4 打印和 PDF |
 | 复核助手 | 独立页面；操作说明检索、复核清单、近 7 天概览、TXT 导出，接入平台后可针对记录提问 |
 | AI 平台 | 服务端兼容 Chat Completions，可接 DeepSeek 等；文字预览、复核摘要、TXT 导出 |
 | 结果导出 | 标注 PNG、CSV、JSON；筛选记录导出；演示来源标识 |

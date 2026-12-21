@@ -1,5 +1,19 @@
 import { reportFor, recordsCSV } from "./domain.js";
 
+function recordFilename({ id }) {
+  // Demo numbers and the workspace threshold are both at the end of the ID.
+  if (/^[\w-]{1,100}$/.test(id)) return `fieldlens-${id}`;
+
+  // Imported IDs may include path separators or exceed a filesystem's byte limit.
+  const label = Array.from(id.replace(/[^\p{L}\p{N}_-]+/gu, "_"))
+    .slice(0, 40)
+    .join("");
+  let suffix = 0;
+  for (let i = 0; i < id.length; i++)
+    suffix = (Math.imul(31, suffix) + id.charCodeAt(i)) >>> 0;
+  return `fieldlens-${label}-${suffix.toString(36)}`;
+}
+
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -14,7 +28,7 @@ export function downloadJSON(record) {
     new Blob([JSON.stringify(reportFor(record), null, 2)], {
       type: "application/json",
     }),
-    `fieldlens-${record.id.slice(0, 8)}.json`,
+    `${recordFilename(record)}.json`,
   );
 }
 
@@ -80,5 +94,5 @@ export async function downloadAnnotatedImage(url, record) {
     canvas.toBlob(resolve, "image/png"),
   );
   if (!blob) throw Error("图片导出失败");
-  downloadBlob(blob, `fieldlens-${record.id.slice(0, 8)}-annotated.png`);
+  downloadBlob(blob, `${recordFilename(record)}-annotated.png`);
 }

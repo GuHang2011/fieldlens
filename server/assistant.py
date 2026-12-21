@@ -64,6 +64,9 @@ class CompatibleAssistant:
         self.host = ""
         self.valid = False
         try:
+            # The caller supplies a base URL; generate() appends the endpoint.
+            if any(ch.isspace() for ch in self.base) or self.base.endswith("/chat/completions"):
+                return
             parsed = urllib.parse.urlsplit(self.base)
             # Accessing port validates its syntax and upper bound; zero cannot
             # identify a provider service. Do not report invalid URLs as ready.
@@ -105,6 +108,7 @@ class CompatibleAssistant:
                 raise AssistantError("平台未返回可用的文字回答。")
             return dict(text=answer.strip(), model=self.model, provider=self.host)
         except urllib.error.HTTPError as error:
+            error.close()
             if error.code in (401, 403):
                 raise AssistantError("平台鉴权失败，请检查服务端密钥和模型权限。") from None
             if error.code == 429:

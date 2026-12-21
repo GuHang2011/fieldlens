@@ -1,4 +1,5 @@
 """Local-only inference API. Images stay in memory and weights are supplied by the operator."""
+import importlib.util
 import io
 import math
 import os
@@ -16,6 +17,8 @@ from .auth import install_auth
 
 Image.MAX_IMAGE_PIXELS = 25_000_000
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+PIXEL_LIMIT_ERROR = "图片分辨率不能超过 2500 万像素"
+YOLO_DEPENDENCY_ERROR = "缺少 YOLO 依赖，请安装 server/requirements-yolo.txt"
 
 
 class YoloDetector:
@@ -26,11 +29,12 @@ class YoloDetector:
 
     @property
     def ready(self):
-        return bool(self.path and Path(self.path).is_file())
+        # Do not import PyTorch or load the model during health checks.
+        return self.name is not None and importlib.util.find_spec("ultralytics") is not None
 
     @property
     def name(self):
-        return Path(self.path).name if self.ready else None
+        return Path(self.path).name if self.path and Path(self.path).is_file() else None
 
     def predict(self, image, confidence):
         with self.lock:
@@ -107,9 +111,15 @@ def create_app(detector=None, assistant=None):
     def too_large(_error):
         return jsonify(error="图片不能超过 10 MB"), 413
 
+    def model_status():
+        status = dict(service="fieldlens", ready=engine.ready, model=engine.name)
+        if isinstance(engine, YoloDetector) and status["model"] and not status["ready"]:
+            status["code"] = "missing_yolo"
+        return status
+
     @app.get("/api/health")
     def health():
-        return jsonify(service="fieldlens", ready=engine.ready, model=engine.name)
+        return jsonify(model_status())
 
     @app.post("/api/detect")
     def detect():
@@ -130,20 +140,25 @@ def create_app(detector=None, assistant=None):
                 with Image.open(io.BytesIO(payload)) as source:
                     if source.format not in ALLOWED_FORMATS:
                         return jsonify(error="仅支持 JPEG、PNG、WebP 图片"), 415
-                    if source.width * source.height > 25_000_000:
-                        return jsonify(error="图片分辨率不能超过 2500 万像素"), 413
+                    if source.width * source.height > Image.MAX_IMAGE_PIXELS:
+                        return jsonify(error=PIXEL_LIMIT_ERROR), 413
                     source.load()
                     # Match browser orientation so normalized boxes align with the preview.
                     image = ImageOps.exif_transpose(source).convert("RGB")
-        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
-            return jsonify(error="图片无法读取或分辨率过大"), 400
-        if not engine.ready:
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+            return jsonify(error=PIXEL_LIMIT_ERROR), 413
+        except (UnidentifiedImageError, OSError, ValueError):
+            return jsonify(error="图片无法读取，请检查文件是否完整"), 400
+        status = model_status()
+        if status.get("code") == "missing_yolo":
+            return jsonify(error=YOLO_DEPENDENCY_ERROR), 503
+        if not status["ready"]:
             return jsonify(error="尚未配置模型：请设置 FIELDLENS_MODEL 为经授权的本地权重路径，并重启服务"), 503
         started = time.perf_counter()
         try:
             detections = engine.predict(image, confidence)
         except ImportError:
-            return jsonify(error="缺少 YOLO 依赖，请安装 server/requirements-yolo.txt"), 503
+            return jsonify(error=YOLO_DEPENDENCY_ERROR), 503
         except Exception:
             app.logger.exception("Inference failed")
             return jsonify(error="模型推理失败，请检查权重兼容性与服务日志"), 500

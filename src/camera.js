@@ -104,6 +104,11 @@ export function createCamera({ onUsePhoto }) {
     clearPhoto();
     nativePickerOpen = false;
     if (!dialog?.open) return;
+    // Enumeration can fail even after getUserMedia succeeds. Never keep a
+    // previous selection on screen while waiting for the new device list.
+    $("#camera-device").replaceChildren(
+      new Option(deviceId ? "当前摄像头" : "自动选择（优先后置）", ""),
+    );
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setPhase(
         "error",
@@ -218,10 +223,27 @@ export function createCamera({ onUsePhoto }) {
     const owner = dialog;
     dialog.className = "record-dialog camera-dialog";
     dialog.setAttribute("aria-labelledby", "camera-title");
-    dialog.innerHTML = `<div class="panel-heading"><h2 id="camera-title">摄像头拍照</h2><button class="button outlined" id="camera-close">关闭</button></div><div class="camera-body"><p class="field-help">确认照片后放入工作台，再按需开始检测。取景画面不会自动上传，也不会录制视频或声音。</p><div class="camera-device-row"><label for="camera-device">摄像头</label><select id="camera-device" disabled><option value="">自动选择（优先后置）</option></select></div><div class="camera-stage"><video id="camera-video" autoplay playsinline muted aria-label="摄像头实时预览"></video><img id="camera-photo" alt="刚拍摄的照片" hidden/></div><p id="camera-status" class="camera-status" role="status" aria-live="polite"></p><button class="text-button" id="camera-fallback">使用系统相机 / 选择照片</button><p class="field-help">手机通常可打开系统相机；电脑会打开文件选择。设备与浏览器支持情况可能不同。</p><input id="camera-native-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden/></div><div class="camera-footer"><button class="button outlined" id="camera-retry" hidden>重新开启</button><button class="button outlined" id="camera-retake" hidden>重拍</button><button class="button primary" id="camera-shutter" disabled>拍照</button><button class="button primary" id="camera-use" hidden disabled>使用这张照片</button></div>`;
+    dialog.innerHTML = `<div class="panel-heading"><h2 id="camera-title">摄像头拍照</h2><button class="button outlined" id="camera-close">关闭</button></div>
+      <div class="camera-body">
+        <div class="camera-device-row"><label for="camera-device">摄像头</label><select id="camera-device" disabled></select></div>
+        <div class="camera-stage"><video id="camera-video" autoplay playsinline muted aria-label="摄像头实时预览"></video><img id="camera-photo" alt="刚拍摄的照片" hidden/></div>
+        <div class="camera-details">
+          <p id="camera-status" class="camera-status" role="status" aria-live="polite"></p>
+          <button class="text-button" id="camera-fallback">使用系统相机 / 选择照片</button>
+          <p class="field-help">手机可尝试调用系统相机，电脑会打开文件选择。取景画面不会自动上传，也不会录制视频或声音。</p>
+          <input id="camera-native-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden/>
+        </div>
+      </div>
+      <div class="camera-footer">
+        <button class="button outlined" id="camera-retry" hidden>重新开启</button>
+        <button class="button outlined" id="camera-retake" hidden>重拍</button>
+        <button class="button primary" id="camera-shutter" disabled>拍照</button>
+        <button class="button primary" id="camera-use" hidden disabled>使用这张照片</button>
+      </div>`;
     document.body.append(dialog);
     $("#camera-close").onclick = close;
     dialog.addEventListener("cancel", (event) => {
+      if (event.target !== owner) return;
       event.preventDefault();
       close();
     });
@@ -242,12 +264,14 @@ export function createCamera({ onUsePhoto }) {
     $("#camera-fallback").onclick = () => {
       generation++;
       stopStream();
-      clearPhoto();
       nativePickerOpen = true;
-      setPhase(
-        "idle",
-        "预览已停止。选择照片后将放入工作台；取消后可重新开启摄像头。",
-      );
+      // Keep an existing photo usable even if the picker is cancelled and
+      // the browser doesn't dispatch a cancel event.
+      if (!photo)
+        setPhase(
+          "idle",
+          "预览已停止。选择照片后将放入工作台，取消后可重新开启摄像头。",
+        );
       nativeFile.value = "";
       nativeFile.click();
     };
