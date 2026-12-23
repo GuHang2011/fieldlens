@@ -48,10 +48,10 @@ export async function downloadAnnotatedImage(url, record) {
     2560 / Math.max(image.naturalWidth, image.naturalHeight),
   );
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(320, Math.round(image.naturalWidth * scale));
-  const imageWidth = Math.round(image.naturalWidth * scale);
-  const imageHeight = Math.round(image.naturalHeight * scale);
-  const offset = (canvas.width - imageWidth) / 2;
+  const imageWidth = Math.max(1, Math.round(image.naturalWidth * scale));
+  const imageHeight = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.width = Math.max(320, imageWidth);
+  const offset = Math.round((canvas.width - imageWidth) / 2);
   canvas.height = imageHeight + 60;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("当前浏览器不支持图片导出");

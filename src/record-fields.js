@@ -1,4 +1,8 @@
-import { normalizeSample, normalizeFollowUp, localDay } from "./domain.js";
+import { normalizeSample, normalizeFollowUp, localDay, validDay } from "./domain.js";
+
+function fieldError(field, message) {
+  return Object.assign(new Error(message), { field });
+}
 
 export const escapeHTML = (value) =>
   String(value ?? "").replace(
@@ -37,7 +41,7 @@ export function sampleFields(value, prefix, records = []) {
     )
     .join(
       "",
-    )}<label>采集时间<input data-sample="collectedAt" type="datetime-local" value="${localMinute(sample.collectedAt)}"/></label><p class="sample-time-source">${sample.timeSource === "user" ? "用户填写的采集时间" : sample.collectedAt ? "默认使用录入时间，可按实际采集时间修改" : "旧记录未填写采集时间"}</p></div>`;
+    )}<div><label>采集时间<input data-sample="collectedAt" type="datetime-local" value="${localMinute(sample.collectedAt)}"/></label></div><p class="sample-time-source">${sample.timeSource === "user" ? "用户填写的采集时间" : sample.collectedAt ? "默认使用录入时间，可按实际采集时间修改" : "旧记录未填写采集时间"}</p></div>`;
 }
 export function readSample(container, previous) {
   const result = { ...normalizeSample(previous) };
@@ -45,11 +49,11 @@ export function readSample(container, previous) {
     const key = input.dataset.sample;
     if (key === "collectedAt") {
       if (input.validity.badInput)
-        throw Error("请完整填写采集时间，或清空该字段");
+        throw fieldError(input, "请完整填写采集时间，或清空该字段");
       if (input.value !== localMinute(result.collectedAt)) {
         const date = input.value ? new Date(input.value) : null;
         if (date && !Number.isFinite(date.getTime()))
-          throw Error("请填写有效的采集时间");
+          throw fieldError(input, "请填写有效的采集时间");
         result.collectedAt = date?.toISOString() || "";
         result.timeSource = date ? "user" : "";
       }
@@ -84,7 +88,7 @@ export function followUpFields(value, records, currentId) {
   const task = normalizeFollowUp(value);
   return `<fieldset class="followup-fields" aria-label="复查安排">
     <label class="review-check" ${task ? "hidden" : ""}><input id="followup-enabled" type="checkbox" ${task ? "checked disabled" : ""}/> 安排复查</label>
-    <div id="followup-form" ${task ? "" : "hidden"}><div class="sample-fields"><label>复查原因<input id="followup-reason" list="followup-reasons" maxlength="200" value="${escapeHTML(task?.reason)}" placeholder="例如图片不清晰、结果存疑"/><datalist id="followup-reasons">${["图片不清晰", "需要补拍", "结果存疑", "观察变化", "其他"].map((r) => `<option value="${r}"></option>`).join("")}</datalist></label><div><label>计划日期<input id="followup-date" type="date" value="${escapeHTML(task?.dueDate)}"/></label>
+    <div id="followup-form" ${task ? "" : "hidden"}><div class="sample-fields"><div><label>复查原因<input id="followup-reason" required list="followup-reasons" maxlength="200" value="${escapeHTML(task?.reason)}" placeholder="例如图片不清晰、结果存疑"/><datalist id="followup-reasons">${["图片不清晰", "需要补拍", "结果存疑", "观察变化", "其他"].map((r) => `<option value="${r}"></option>`).join("")}</datalist></label></div><div><label>计划日期<input id="followup-date" type="date" value="${escapeHTML(task?.dueDate)}"/></label>
     <div class="due-shortcuts" role="group" aria-label="快速设置计划日期">
       <button type="button" data-due-offset="0">今天</button>
       <button type="button" data-due-offset="1">明天</button>
@@ -106,13 +110,15 @@ export function followUpFields(value, records, currentId) {
 }
 export function readFollowUp(container) {
   if (!container.querySelector("#followup-enabled").checked) return null;
-  const reason = container.querySelector("#followup-reason").value.trim();
-  if (!reason) throw Error("请填写复查原因");
+  const reason = container.querySelector("#followup-reason");
+  if (!reason.value.trim()) throw fieldError(reason, "请填写复查原因");
   const date = container.querySelector("#followup-date");
   if (date.validity.badInput)
-    throw Error("请完整填写复查日期，或清空该字段");
+    throw fieldError(date, "请完整填写复查日期，或清空该字段");
+  if (date.value && !validDay(date.value))
+    throw fieldError(date, "复查日期无效");
   return normalizeFollowUp({
-    reason,
+    reason: reason.value,
     status: container.querySelector("#followup-status").value,
     dueDate: date.value,
     note: container.querySelector("#followup-note").value,

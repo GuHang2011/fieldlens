@@ -393,23 +393,43 @@ export function renderHistoryPage(
       notes: dialog.querySelector("#record-notes").value.trim(),
       reviewed: dialog.querySelector("#record-reviewed").checked,
     });
-    const showError = (error) => {
-      const el = dialog.querySelector("#detail-error");
-      el.textContent = error.message;
-      el.hidden = false;
-      if (error.message.includes("复查")) selectTab("followup");
-      else if (error.message.includes("采集")) selectTab("sample");
+    const errorMessage = dialog.querySelector("#detail-error");
+    let invalidField;
+    const clearFieldError = () => {
+      if (!invalidField) return;
+      invalidField.removeAttribute("aria-invalid");
+      invalidField.removeAttribute("aria-describedby");
+      invalidField = null;
+      errorMessage.hidden = true;
+      errorMessage.textContent = "";
+      dialog.querySelector(".detail-footer").prepend(errorMessage);
+    };
+    const showError = ({ field, message }) => {
+      clearFieldError();
+      if (field) {
+        invalidField = field;
+        selectTab(field.dataset.sample ? "sample" : "followup");
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-describedby", errorMessage.id);
+        field.closest("label").after(errorMessage);
+      }
+      errorMessage.textContent = message;
+      errorMessage.hidden = false;
+      if (field) {
+        field.focus({ preventScroll: true });
+        field.scrollIntoView({ block: "center", behavior: "instant" });
+      }
     };
     let dirty = false;
     dialog.dataset.dirty = "false";
-    dialog.oninput = (e) => {
+    dialog.oninput = dialog.onchange = (e) => {
       if (e.target.closest(".assistant-panel")) return;
-      dirty = true;
-      dialog.dataset.dirty = "true";
-      dialog.querySelector(".detail-save-state").textContent = "有未保存的修改";
-    };
-    dialog.onchange = (e) => {
-      if (e.target.closest(".assistant-panel")) return;
+      if (invalidField && (
+        (e.target === invalidField && invalidField.validity.valid &&
+          (!invalidField.required || invalidField.value.trim())) ||
+        (e.target.id === "followup-enabled" && !e.target.checked &&
+          invalidField.closest("#followup-form"))
+      )) clearFieldError();
       dirty = true;
       dialog.dataset.dirty = "true";
       dialog.querySelector(".detail-save-state").textContent = "有未保存的修改";
@@ -479,7 +499,7 @@ export function renderHistoryPage(
           toast(advance ? "已保存当前记录，到达本次复核末尾" : "复核信息已保存");
         }
       } else
-        showError(new Error("保存失败，填写内容已保留。请导出报告后重试。"));
+        showError(new Error("保存失败，填写内容已保留。请先导出 JSON 备份，再重试。"));
     };
     dialog.querySelector("#save-review").onclick = () => saveReview();
     dialog.querySelector("#save-next-review")?.addEventListener("click", () => saveReview(true));

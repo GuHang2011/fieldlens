@@ -53,6 +53,18 @@ function applyTheme(value) {
   });
 }
 
+function revealSkinChoice(focus = false) {
+  if (!skinDialog?.open) return;
+  const current = skinDialog.querySelector("input:checked");
+  if (focus || document.activeElement?.matches("[data-skin-choice]"))
+    current.focus({ preventScroll: true });
+  const card = current.closest(".skin-card");
+  const body = skinDialog.querySelector(".skin-body");
+  // Keep the radio reachable even when zoom leaves less than one card of space.
+  const target = card.offsetHeight > body.clientHeight ? current : card;
+  target.scrollIntoView({ block: "nearest", behavior: "instant" });
+}
+
 function chooseTheme(value) {
   applyTheme(value);
   const saved = save(themeKey, selectedTheme);
@@ -61,6 +73,7 @@ function chooseTheme(value) {
     status.textContent = saved
       ? "已应用，当前浏览器会记住此选择。"
       : "已应用。浏览器未允许保存设置，刷新后可能恢复默认。";
+  revealSkinChoice(true);
 }
 
 function closeSkinPanel() {
@@ -104,9 +117,10 @@ function openSkinPanel(opener) {
     closeSkinPanel();
   });
   skinDialog.showModal();
-  const current = skinDialog.querySelector("input:checked");
-  current.focus({ preventScroll: true });
-  current.closest("label").scrollIntoView({ block: "nearest" });
+  revealSkinChoice(true);
+  const observer = new ResizeObserver(() => revealSkinChoice());
+  observer.observe(skinDialog.querySelector(".skin-body"));
+  skinDialog.addEventListener("close", () => observer.disconnect(), { once: true });
 }
 
 export function initializeAppearance() {
@@ -117,8 +131,10 @@ export function initializeAppearance() {
   });
   window.addEventListener("hashchange", closeSkinPanel);
   window.addEventListener("storage", (event) => {
-    if (event.key === themeKey || event.key === null)
+    if (event.key === themeKey || event.key === null) {
       applyTheme(read(themeKey));
+      revealSkinChoice();
+    }
   });
 }
 

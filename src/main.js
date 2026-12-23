@@ -1,3 +1,4 @@
+import specimenUrl from "/specimen.svg?inline";
 import "./admin.css";
 import "./features.css";
 import "./practical.css";
@@ -154,7 +155,7 @@ function shell() {
       <button data-view="about">${icon("info")}<span>项目说明</span></button>
     </nav>
     <a class="source-link" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">GitHub 仓库 ${icon("arrow")}</a>
-    <div class="sidebar-footer">FieldLens <span>v1.13.0</span></div>
+    <div class="sidebar-footer">FieldLens <span>v1.13.1</span></div>
   </aside>
   <div class="main-shell"><header class="topbar"><div class="breadcrumb" aria-label="当前位置"><span id="breadcrumb-group">检测管理</span><span aria-hidden="true">/</span><strong id="breadcrumb">图像检测</strong></div><div class="topbar-actions">${themeControl("ui-theme")}<button class="text-button" id="onboarding-open">操作引导</button>${demoActive ? '<span class="account-label demo-account-label">免登录演示</span>' : `<a class="account-label" href="#login">${escape(access.label())}</a>${access.user ? '<button class="text-button" id="logout">退出</button>' : '<a class="text-button" href="#login">登录</a>'}`} <span class="local-badge">${apiEnabled ? "本地运行" : "在线演示"}</span></div></header><main id="main"></main><footer class="page-footer">禾镜 FieldLens · 作物视觉巡检工作台</footer></div>
   <div id="toast" role="status" class="toast" hidden></div>`;
@@ -338,7 +339,7 @@ function renderWorkspace(main) {
     <a href="#history?task=overdue"><span>已逾期</span><strong data-count="overdue"></strong><small>优先处理 ↗</small></a>
   </section>
   <div class="workspace-grid"><section class="panel image-panel"><div class="panel-heading"><div><h2><span class="step-index">01</span> 检测图片</h2>${state.image ? `<span class="badge">${state.mode === "demo" ? "演示图片" : "已载入"}</span>` : ""}</div><label class="box-switch"><input type="checkbox" id="show-boxes" ${state.boxes ? "checked" : ""}/> 显示检测框</label></div>
-  <div class="image-stage ${state.image ? "has-image" : "is-empty"}" id="dropzone">${state.image ? `<div class="image-wrap"><img id="specimen" src="${escape(state.image)}" alt="${escape(state.name)}"/><svg id="box-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="检测区域标注"></svg></div><div class="image-corner">${state.mode === "demo" ? "演示图片 · 预设标注" : "图片预览"}</div>` : `<button class="empty-upload" id="empty-upload" ${state.busy ? "disabled" : ""}>${icon("upload")}<strong>将图片拖到此处，或<span>点击上传</span></strong><span class="upload-hint">支持 JPG、PNG、WebP，单张不超过 10 MB</span></button>`}<div class="scan-line" ${state.busy ? "" : "hidden"}></div></div>
+  <div class="image-stage ${state.image ? "has-image" : "is-empty"}" id="dropzone">${state.image ? `<div class="image-wrap"><img id="specimen" src="${escape(state.image)}" alt="${escape(state.name)}"/><svg id="box-layer" aria-label="检测区域标注"></svg></div><div class="image-corner">${state.mode === "demo" ? "演示图片 · 预设标注" : "图片预览"}</div>` : `<button class="empty-upload" id="empty-upload" ${state.busy ? "disabled" : ""}>${icon("upload")}<strong>将图片拖到此处，或<span>点击上传</span></strong><span class="upload-hint">支持 JPG、PNG、WebP，单张不超过 10 MB</span></button>`}<div class="scan-line" ${state.busy ? "" : "hidden"}></div></div>
   ${state.image ? `<div class="viewer-controls" aria-label="图片查看工具"><button class="button outlined" id="zoom-out" aria-label="缩小图片" ${state.zoom <= 0.5 ? "disabled" : ""}>−</button><output id="zoom-value">${Math.round(state.zoom * 100)}%</output><button class="button outlined" id="zoom-in" aria-label="放大图片" ${state.zoom >= 3 ? "disabled" : ""}>+</button><button class="text-button" id="zoom-fit">适应窗口</button><span>${state.width || "—"} × ${state.height || "—"} 像素</span><button class="text-button danger" id="reset-image" ${state.busy ? "disabled" : ""}>清除图片</button></div>` : ""}
   <div class="image-toolbar"><span id="file-name" title="${escape(state.name)}">${escape(state.name || "未选择图片")}</span><button class="button outlined" id="camera-open" ${state.busy || state.loading ? "disabled" : ""}>摄像头拍照</button><button class="button outlined" id="upload" ${state.busy ? "disabled" : ""}>${icon("upload")} ${state.image ? "更换图片" : "选择图片"}</button><input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden/></div>
   <details class="sample-details"><summary>样本信息 <span>编号、地块、批次与采集时间</span></summary>${sampleFields(state.sample, "workspace", state.history)}</details>
@@ -396,6 +397,7 @@ function renderWorkspace(main) {
   document.querySelector("#show-boxes").onchange = (event) => {
     state.boxes = event.target.checked;
     renderResults();
+    centerSelectedBox();
   };
   const threshold = document.querySelector("#threshold");
   threshold.style.setProperty(
@@ -497,6 +499,22 @@ function fitImage() {
     ) * state.zoom;
   img.parentElement.style.width = `${img.naturalWidth * scale}px`;
   img.parentElement.style.height = `${img.naturalHeight * scale}px`;
+  centerSelectedBox();
+}
+
+function centerSelectedBox() {
+  if (state.zoom <= 1 || !state.boxes || state.selected < 0) return;
+  const stage = document.querySelector("#dropzone");
+  const rect = stage.querySelector(".detection-box.selected rect");
+  if (!rect) return;
+  // Pan only the preview. The results list and keyboard focus stay in place.
+  const box = rect.getBoundingClientRect();
+  const viewport = stage.getBoundingClientRect();
+  stage.scrollBy({
+    left: box.left + box.width / 2 - viewport.left - stage.clientLeft - stage.clientWidth / 2,
+    top: box.top + box.height / 2 - viewport.top - stage.clientTop - stage.clientHeight / 2,
+    behavior: "instant",
+  });
 }
 
 function serviceLabel() {
@@ -523,8 +541,10 @@ function renderResults() {
       ? ""
       : items
           .map((item, i) => {
-            const [x1, y1, x2, y2] = item.box.map((v) => v * 1000);
-            return `<g class="detection-box ${state.selected === i ? "selected" : ""}"><rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}"/><text x="${x1 + 9}" y="${Math.max(24, y1 - 12)}">${i + 1} / ${Math.round(item.confidence * 100)}%</text></g>`;
+            // Relative boxes track the photo, while type stays in screen pixels.
+            const [x1, y1, x2, y2] = item.box.map((v) => v * 100);
+            const right = x1 > 50;
+            return `<g class="detection-box ${state.selected === i ? "selected" : ""}"><rect x="${x1}%" y="${y1}%" width="${x2 - x1}%" height="${y2 - y1}%"/><text x="${right ? x2 : x1}%" y="${y1}%" text-anchor="${right ? "end" : "start"}" dx="${right ? -3 : 3}" dy="${y1 < 20 ? 16 : -6}">${i + 1} / ${Math.round(item.confidence * 100)}%</text></g>`;
           })
           .join("");
   document.querySelector("#results-body").innerHTML = items.length
@@ -535,6 +555,7 @@ function renderResults() {
       (button.onclick = () => {
         state.selected = Number(button.dataset.result);
         renderResults();
+        centerSelectedBox();
       }),
   );
   if (focusedResult !== undefined) {
@@ -600,6 +621,11 @@ function renderResults() {
 
 function useSample() {
   if (state.busy) return;
+  loadSample();
+  render();
+}
+
+function loadSample() {
   selectionToken++;
   if (objectUrl) {
     URL.revokeObjectURL(objectUrl);
@@ -608,7 +634,7 @@ function useSample() {
   Object.assign(state, {
     mode: "demo",
     file: null,
-    image: "./specimen.svg",
+    image: specimenUrl,
     name: "示例图片.svg",
     zoom: 1,
     loading: false,
@@ -626,7 +652,6 @@ function useSample() {
     error: "",
     selected: -1,
   });
-  render();
 }
 
 function clearImage(renderView = true) {
@@ -686,8 +711,8 @@ function enterDemo(view) {
     state.boxes = true;
   }
   demoLocation(true, view);
+  if (view === "workspace" && !state.image) loadSample();
   shell();
-  if (view === "workspace" && !state.image) useSample();
 }
 
 function exitDemo(view = "workspace") {
@@ -1099,7 +1124,7 @@ $env:FIELDLENS_MODEL = 'D:\models\crop-detect.pt'
 
 function renderAbout(main) {
   main.innerHTML = `<section class="page-heading"><div><h1>项目说明</h1><p>功能说明、运行方式与开源许可。</p></div></section>
-  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.13.0</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
+  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.13.1</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
 }
 
 let toastTimer;
@@ -1224,6 +1249,7 @@ async function boot() {
   if (demoActive) demoSession.initialize();
   state.history = initialHistory();
   route();
+  if (demoActive && state.view === "workspace") loadSample();
   shell();
   checkService();
 }

@@ -394,12 +394,15 @@ h1 {
 .detection-box text {
   fill: #fff;
   font-family: Arial, sans-serif;
-  font-size: 22px;
+  font-size: 14px;
   font-weight: 600;
   paint-order: stroke;
-  stroke: #2469ae;
-  stroke-width: 6px;
+  stroke: #164373;
+  stroke-width: 4px;
   stroke-linejoin: round;
+}
+.detection-box.selected text {
+  stroke: #804209;
 }
 .detection-box.selected rect {
   stroke: var(--warning);
@@ -552,11 +555,11 @@ input[type="range"]::-moz-range-thumb {
   min-height: 36px;
 }
 .error {
-  color: var(--danger);
+  color: #a52929;
   background: #fef0f0;
   padding: 10px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.7;
   margin: 14px 0 0;
 }

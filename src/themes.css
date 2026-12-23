@@ -277,7 +277,7 @@
   }
   .skin-dialog[open] { width: min(830px, calc(100vw - 28px)); }
   .skin-dialog .panel-heading { padding-block: 14px; }
-  .skin-body { padding: 20px 22px; }
+  .skin-body { padding: 20px 22px; scroll-padding-block: 6px; }
   .skin-dialog .skin-options {
     grid-template-columns: repeat(3, minmax(0,1fr));
     gap: 14px;

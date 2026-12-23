@@ -134,16 +134,18 @@ export function renderDashboard(
     <div class="screen-context"><span id="screen-scope"></span><nav class="presentation-nav" aria-label="展示分屏" hidden><button class="button outlined" data-screen-slide="overview" aria-pressed="true">1 / 概览趋势</button><button class="button outlined" data-screen-slide="followup" aria-pressed="false">2 / 地块复查</button><button class="button outlined" id="screen-rotate" aria-pressed="false">开启轮播</button><span>15 秒切换 · Esc 退出展示</span></nav></div>
     <div id="screen-content"></div><footer class="screen-footer"><span>区域数量用于工作量统计，不代表患病率或严重程度。</span><span id="screen-updated" role="status"></span></footer></section>`;
   bindThemeControls(main);
+  const plotLimit = 6;
   const bars = (items, unit) =>
     items.length
       ? `<ul class="screen-rank">${items
-          .slice(0, 6)
+          .slice(0, plotLimit)
           .map(
             ([label, count]) =>
               `<li><div><span title="${esc(label)}">${esc(label)}</span><strong>${count} ${unit}</strong></div><div class="screen-track"><i style="width:${Math.round((count / items[0][1]) * 100)}%"></i></div></li>`,
           )
           .join("")}</ul>`
       : '<p class="screen-empty">当前范围暂无数据</p>';
+  let displayedDay;
   const update = () => {
     if (!main.isConnected || !main.querySelector("#screen-content")) return;
     const expanded = main.querySelector(".trend-values")?.open;
@@ -152,7 +154,12 @@ export function renderDashboard(
     const focusedLink = main
       .querySelector("#screen-content a:focus")
       ?.getAttribute("href");
-    const data = summarizeRecords(getRecords(), { source, days });
+    const now = new Date();
+    displayedDay = localDay(now);
+    const data = summarizeRecords(getRecords(), { source, days, now });
+    const plotCaption = data.plots.length > plotLimit
+      ? `按记录数显示前 ${plotLimit} 个，共 ${data.plots.length} 个`
+      : "按记录计数";
     main.querySelector("#screen-content").innerHTML =
       `<div class="screen-provenance"><span class="screen-legend model">模型记录 ${data.model} 条</span><span class="screen-legend demo">演示记录 ${data.demo} 条</span><span>${data.demo ? "含预设数据，不能用于评价模型精度。" : "以当前筛选范围为准。"}</span></div><div class="screen-stats">${[
         ["巡检记录", data.total, "条"],
@@ -167,13 +174,13 @@ export function renderDashboard(
         .join(
           "",
         )}</div>${!data.total ? '<div class="screen-empty-banner">当前范围没有记录。先完成检测并保存，或调整来源和日期范围。<a href="#workspace">前往图像检测 →</a></div>' : ""}<div class="screen-grid"><section class="screen-panel screen-trend"><h2>每日巡检记录 <small>${days} 天</small></h2>${dailyTrend(data.timeline, expanded)}</section>
-        <section class="screen-panel screen-labels"><h2>区域类别 <small>共 ${data.labels.length} 类</small></h2>${categoryShare(data.labels, data.regions)}</section><section class="screen-panel screen-plots"><h2>地块巡检 <small>按记录计数</small></h2>${bars(data.plots, "条")}</section><section class="screen-panel screen-tasks"><h2>复查待办 <a href="#history?task=pending">查看全部 →</a></h2>${
+        <section class="screen-panel screen-labels"><h2>区域类别 <small>共 ${data.labels.length} 类</small></h2>${categoryShare(data.labels, data.regions)}</section><section class="screen-panel screen-plots"><h2>地块巡检 <small>${plotCaption}</small></h2>${bars(data.plots, "条")}</section><section class="screen-panel screen-tasks"><h2>复查待办 <a href="#history?task=pending">查看全部 →</a></h2>${
         data.tasks.length
           ? `${data.tasks.length > 5 ? '<p class="screen-task-note">按计划日期显示前 5 条</p>' : ""}<ul>${data.tasks
               .slice(0, 5)
               .map(
                 (r) =>
-                  `<li><div><strong>${esc(r.sample?.code || r.name)}</strong><p>${esc(r.followUp.reason)}</p></div><span class="${matchesTask(r.followUp, "overdue") ? "screen-overdue" : ""}">${esc(r.followUp.dueDate || "未设日期")}</span></li>`,
+                  `<li><div><strong>${esc(r.sample?.code || r.name)}</strong><p>${esc(r.followUp.reason)}</p></div><span class="${matchesTask(r.followUp, "overdue", displayedDay) ? "screen-overdue" : ""}">${esc(r.followUp.dueDate || "未设日期")}</span></li>`,
               )
               .join("")}</ul>`
           : '<p class="screen-empty">当前范围没有待复查任务</p>'
@@ -189,7 +196,7 @@ export function renderDashboard(
     main.querySelector("#screen-scope").textContent =
       `${{ all: "全部来源", model: "模型记录", demo: "演示记录" }[source]} · 近 ${days} 天 · ${{ standard: "标准视距", far: "远距投屏", hall: "超远会场" }[distance]}`;
     main.querySelector("#screen-updated").textContent =
-      `更新于 ${new Date().toLocaleTimeString("zh-CN")} · 30 秒自动刷新`;
+      `更新于 ${now.toLocaleTimeString("zh-CN")} · 30 秒自动刷新`;
   };
   main.querySelector("#screen-source").onchange = (e) => {
     source = e.target.value;
@@ -257,21 +264,31 @@ export function renderDashboard(
     rotateButton.setAttribute("aria-pressed", String(rotating));
     rotateButton.textContent = rotating ? "暂停轮播" : "开启轮播";
   };
+  const revealControls = () => {
+    if (document.fullscreenElement === board)
+      board.scrollTo({ top: 0, behavior: "instant" });
+    else board.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  let restoreSettings;
   const setPresentation = (value) => {
+    if (value) {
+      restoreSettings = !settings.hidden;
+      selectSlide("overview");
+    }
     presenting = value;
     board.classList.toggle("is-presenting", presenting);
     document.body.classList.toggle("screen-presenting", presenting);
     focusButton.textContent = presenting ? "退出展示" : "专注展示";
     focusButton.setAttribute("aria-pressed", String(presenting));
     slideNav.hidden = !presenting;
-    showSettings(!presenting);
+    showSettings(!presenting && restoreSettings);
     if (!presenting) {
       setRotation(false);
       if (document.fullscreenElement === board)
         document.exitFullscreen().catch(() => {});
     }
     focusButton.focus({ preventScroll: true });
-    board.scrollIntoView({ block: "start", behavior: "instant" });
+    revealControls();
   };
   main.querySelector("#screen-source").value = source;
   main.querySelector("#screen-days").value = String(days);
@@ -282,7 +299,11 @@ export function renderDashboard(
     remember();
     update();
   };
-  settingsButton.onclick = () => showSettings(settings.hidden);
+  settingsButton.onclick = () => {
+    showSettings(settings.hidden);
+    if (!settings.hidden && (presenting || document.fullscreenElement === board))
+      revealControls();
+  };
   focusButton.onclick = () => setPresentation(!presenting);
   slideNav.querySelectorAll("[data-screen-slide]").forEach(
     (b) =>
@@ -300,6 +321,11 @@ export function renderDashboard(
     )
       setPresentation(false);
   };
+  const refreshDay = () => {
+    if (!document.hidden && displayedDay !== localDay()) update();
+  };
+  document.addEventListener("visibilitychange", refreshDay);
+  window.addEventListener("pageshow", refreshDay);
   document.addEventListener("keydown", escapePresentation);
   document.addEventListener("fullscreenchange", fullscreenChange);
   window.addEventListener("fieldlens:records-changed", update);
@@ -309,6 +335,8 @@ export function renderDashboard(
     clearInterval(timer);
     clearInterval(rotationTimer);
     document.body.classList.remove("screen-presenting");
+    document.removeEventListener("visibilitychange", refreshDay);
+    window.removeEventListener("pageshow", refreshDay);
     document.removeEventListener("keydown", escapePresentation);
     document.removeEventListener("fullscreenchange", fullscreenChange);
     window.removeEventListener("fieldlens:records-changed", update);
