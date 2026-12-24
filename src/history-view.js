@@ -33,10 +33,10 @@ const recordTime = (date) => {
 };
 const source = (r) => (r.mode === "demo" ? "预设演示" : "YOLO 推理");
 
-function followUpAction(record) {
+function followUpAction(record, day) {
   const task = record.followUp;
   if (!task) return "";
-  const label = taskLabel(task);
+  const label = taskLabel(task, day);
   const date = task.dueDate ? ` · ${task.dueDate}` : "";
   return `<button type="button" class="record-followup" data-followup="${esc(record.id)}"
     aria-label="${esc([record.sample?.code || record.name, label + date, task.reason, "编辑复查安排"].join("，"))}">
@@ -88,11 +88,14 @@ export function renderHistoryPage(
   <dialog id="record-dialog" class="record-dialog inspection-dialog" aria-labelledby="record-dialog-title"></dialog>`;
   if (storageNote)
     main.querySelector(".storage-note").textContent = storageNote;
-  const filtered = () => {
+  // Bulk actions use the displayed rows even when midnight falls between refreshes.
+  let day, matches;
+  let validRange = { from: "", to: "" };
+  const filtered = (records) => {
     const newest = (a, b) => new Date(b.date) - new Date(a.date);
-    const matches = filterRecords(getRecords(), { query, mode, review, ...extra });
-    if (order === "saved") return matches;
-    return matches.sort(
+    const rows = filterRecords(records, { query, mode, review, ...extra, ...validRange, today: day });
+    if (order === "saved") return rows;
+    return rows.sort(
       order === "oldest" ? (a, b) => -newest(a, b)
         : order === "review" ? (a, b) => Number(a.reviewed) - Number(b.reviewed) || newest(a, b)
           : order === "due" ? (a, b) => compareFollowUp(a, b) || newest(a, b)
@@ -101,7 +104,7 @@ export function renderHistoryPage(
   };
   const incompleteDates = () => ["from", "to"].some((key) => main.querySelector("#filter-" + key).validity.badInput);
   const invalidDates = () => incompleteDates() || !!(extra.from && extra.to && extra.from > extra.to);
-  const actionRecords = () => invalidDates() ? [] : filtered().filter((r) => !selected.size || selected.has(r.id));
+  const actionRecords = () => invalidDates() ? [] : matches.filter((r) => !selected.size || selected.has(r.id));
   const dialog = main.querySelector("#record-dialog");
   let inspectionDialog;
   main.querySelector(".record-list-controls").insertAdjacentHTML(
@@ -134,13 +137,15 @@ export function renderHistoryPage(
     (target || main.querySelector("#record-query")).focus();
   });
   function refresh() {
+    day = localDay();
     const invalidRange = invalidDates();
+    if (!invalidRange) validRange = { from: extra.from, to: extra.to };
     const filterError = main.querySelector("#filter-error");
     filterError.hidden = !invalidRange;
     filterError.setAttribute("role", "alert");
     filterError.textContent = incompleteDates()
       ? "请完整填写采集日期，或清空日期字段。当前保留上次有效范围，批量操作已暂停。"
-      : "开始日期不能晚于结束日期，请调整筛选。";
+      : "开始日期不能晚于结束日期。当前保留上次有效范围，批量操作已暂停。";
     for (const key of ["from", "to"]) {
       const input = main.querySelector("#filter-" + key);
       input.setAttribute("aria-invalid", String(input.validity.badInput || invalidRange));
@@ -168,16 +173,16 @@ export function renderHistoryPage(
       .forEach((b) =>
         b.setAttribute("aria-pressed", String(b.dataset.task === extra.task)),
       );
-    const tasks = getRecords().filter((r) =>
-      matchesTask(r.followUp, "pending"),
+    const records = getRecords();
+    const tasks = records.filter((r) =>
+      matchesTask(r.followUp, "pending", day),
     ).length;
-    const overdue = getRecords().filter((r) =>
-      matchesTask(r.followUp, "overdue"),
+    const overdue = records.filter((r) =>
+      matchesTask(r.followUp, "overdue", day),
     ).length;
     main.querySelector("#task-overview").textContent =
       `待复查 ${tasks} 条 · 已逾期 ${overdue} 条`;
-    const records = getRecords(),
-      matches = filtered();
+    matches = filtered(records);
     const matchingIds = new Set(matches.map((r) => r.id));
     for (const id of selected) if (!matchingIds.has(id)) selected.delete(id);
     const chips = [
@@ -226,7 +231,7 @@ export function renderHistoryPage(
           .slice((page - 1) * pageSize, page * pageSize)
           .map(
             (r) =>
-              `<tr class="${selected.has(r.id) ? "is-selected" : ""}"><td><div class="record-identity"><input type="checkbox" data-select-record="${esc(r.id)}" aria-label="选择 ${esc(r.name)}" ${selected.has(r.id) ? "checked" : ""}/><div><strong>${esc(r.sample?.code || r.name)}</strong><small class="record-note">${esc([r.sample?.plot, r.sample?.batch].filter(Boolean).join(" · ") || r.name)}</small>${r.notes ? `<small class="record-note record-comment" title="${esc(r.notes)}">${esc(r.notes)}</small>` : ""}</div></div></td><td data-label="记录时间">${recordTime(r.date)}</td><td data-label="来源"><span class="badge">${source(r)}</span></td><td data-label="检测结果"><span class="record-detection-count">${r.detections.length}<small> 个区域</small></span><small class="record-note">阈值 ${Math.round(r.threshold * 100)}%</small></td><td data-label="复核 / 复查"><span class="badge ${r.reviewed ? "success" : "warning"}">${r.reviewed ? "已复核" : "待复核"}</span>${followUpAction(r)}</td><td class="record-actions"><button class="text-button" data-details="${esc(r.id)}">详情</button><button class="text-button" data-json="${esc(r.id)}">JSON</button><button class="text-button danger" data-delete="${esc(r.id)}" aria-label="删除 ${esc(r.name)}">删除</button></td></tr>`,
+              `<tr class="${selected.has(r.id) ? "is-selected" : ""}"><td><div class="record-identity"><input type="checkbox" data-select-record="${esc(r.id)}" aria-label="选择 ${esc(r.name)}" ${selected.has(r.id) ? "checked" : ""}/><div><strong>${esc(r.sample?.code || r.name)}</strong><small class="record-note">${esc([r.sample?.plot, r.sample?.batch].filter(Boolean).join(" · ") || r.name)}</small>${r.notes ? `<small class="record-note record-comment" title="${esc(r.notes)}">${esc(r.notes)}</small>` : ""}</div></div></td><td data-label="记录时间">${recordTime(r.date)}</td><td data-label="来源"><span class="badge">${source(r)}</span></td><td data-label="检测结果"><span class="record-detection-count">${r.detections.length}<small> 个区域</small></span><small class="record-note">阈值 ${Math.round(r.threshold * 100)}%</small></td><td data-label="复核 / 复查"><span class="badge ${r.reviewed ? "success" : "warning"}">${r.reviewed ? "已复核" : "待复核"}</span>${followUpAction(r, day)}</td><td class="record-actions"><button class="text-button" data-details="${esc(r.id)}">详情</button><button class="text-button" data-json="${esc(r.id)}">JSON</button><button class="text-button danger" data-delete="${esc(r.id)}" aria-label="删除 ${esc(r.name)}">删除</button></td></tr>`,
           )
           .join("")}</tbody></table></div>`
       : `<div class="history-empty"><h2>${records.length ? "没有匹配的记录" : "暂无检测记录"}</h2><p>${records.length ? "请修改搜索条件，或重置筛选。" : "完成示例或模型检测后，点击“保存记录”。"}</p>${records.length ? '<button class="button outlined" id="empty-reset">清除筛选</button>' : '<a class="button primary" href="#workspace">前往图像检测</a>'}</div>`;
@@ -247,14 +252,17 @@ export function renderHistoryPage(
     main.querySelector("#records-scope").textContent = selected.size ? `已选 ${selected.size} 条 · 可跨页选择` : `操作范围：筛选结果 ${matches.length} 条`;
     if (invalidRange) main.querySelector("#records-scope").textContent = "日期范围无效 · 请修正后继续批量操作";
     main.querySelector("#clear-selection").hidden = !selected.size;
+    main.querySelector("#clear-selection").disabled = invalidRange;
     main.querySelector("#select-matching").hidden = !selected.size || selected.size === matches.length;
     const visible = matches.slice((page - 1) * pageSize, page * pageSize);
     const visibleSelected = visible.filter((r) => selected.has(r.id)).length;
     const selectPage = main.querySelector("#select-page");
-    selectPage.disabled = !visible.length;
+    selectPage.disabled = invalidRange || !visible.length;
+    main.querySelector("#select-matching").disabled = invalidRange;
     selectPage.checked = !!visible.length && visibleSelected === visible.length;
     selectPage.indeterminate = visibleSelected > 0 && visibleSelected < visible.length;
     main.querySelectorAll("[data-select-record]").forEach((checkbox) => {
+      checkbox.disabled = invalidRange;
       checkbox.onchange = () => {
         const id = checkbox.dataset.selectRecord;
         if (checkbox.checked) selected.add(id); else selected.delete(id);
@@ -305,8 +313,11 @@ export function renderHistoryPage(
             )
           )
             return;
+          const row = b.closest("tr").sectionRowIndex;
           if (persist(getRecords().filter((r) => r.id !== record.id))) {
             refresh();
+            const actions = main.querySelectorAll("[data-details]");
+            (actions[Math.min(row, actions.length - 1)] || main.querySelector("#record-query")).focus();
             toast("记录已删除");
           }
         }),
@@ -558,13 +569,13 @@ export function renderHistoryPage(
   }
   main.querySelector("#reset-filters").onclick = () => { resetFilters(); refresh(); };
   main.querySelector("#select-page").onchange = (event) => {
-    for (const r of filtered().slice((page - 1) * pageSize, page * pageSize)) {
+    for (const r of matches.slice((page - 1) * pageSize, page * pageSize)) {
       if (event.target.checked) selected.add(r.id); else selected.delete(r.id);
     }
     refresh();
   };
   main.querySelector("#clear-selection").onclick = () => { selected.clear(); refresh(); main.querySelector("#select-page").focus(); };
-  main.querySelector("#select-matching").onclick = () => { filtered().forEach((r) => selected.add(r.id)); refresh(); main.querySelector("#clear-selection").focus(); };
+  main.querySelector("#select-matching").onclick = () => { matches.forEach((r) => selected.add(r.id)); refresh(); main.querySelector("#clear-selection").focus(); };
   main.querySelector("#record-sort").value = order;
   main.querySelector("#record-sort").onchange = (event) => { order = event.target.value; page = 1; refresh(); };
   const changePage = (direction) => {
@@ -613,15 +624,18 @@ export function renderHistoryPage(
   attachBackup(main, { getRecords, persist, toast, refresh });
   const refreshKeepingFocus = () => {
     const focused = document.activeElement;
-    const recordAction = ["selectRecord", "details", "followup", "json", "delete"]
-      .find((key) => focused?.dataset[key]);
-    const recordId = recordAction && focused.dataset[recordAction];
+    const action = ["data-select-record", "data-details", "data-followup", "data-json",
+      "data-delete", "data-record-stat", "data-remove-filter"]
+      .find((key) => focused?.hasAttribute(key));
+    const selector = ["#records-table .table-scroll", "#empty-reset", ".history-empty a"]
+      .find((key) => focused?.matches(key));
     refresh();
-    if (!dialog.open && recordAction) {
-      const replacement = [...main.querySelectorAll("[data-select-record], [data-details], [data-followup], [data-json], [data-delete]")]
-        .find((control) => control.dataset[recordAction] === recordId);
-      (replacement || main.querySelector("#record-query")).focus({ preventScroll: true });
-    }
+    if (dialog.open || (!action && !selector)) return;
+    const target = action
+      ? [...main.querySelectorAll(`[${action}]`)]
+          .find((control) => control.getAttribute(action) === focused.getAttribute(action))
+      : main.querySelector(selector);
+    (target || main.querySelector("#record-query")).focus({ preventScroll: true });
   };
   const syncRecords = () => {
     refreshKeepingFocus();
@@ -632,16 +646,12 @@ export function renderHistoryPage(
     }
   };
   window.addEventListener("fieldlens:records-changed", syncRecords);
-  let day = localDay();
   const refreshDay = () => {
-    const now = localDay();
-    if (now !== day) {
-      day = now;
-      refreshKeepingFocus();
-    }
+    if (day !== localDay()) refreshKeepingFocus();
   };
   const timer = setInterval(refreshDay, 30000);
   document.addEventListener("visibilitychange", refreshDay);
+  window.addEventListener("pageshow", refreshDay);
   syncFilters();
   refresh();
   return () => {
@@ -650,6 +660,7 @@ export function renderHistoryPage(
     inspectionDialog?.remove();
     clearInterval(timer);
     document.removeEventListener("visibilitychange", refreshDay);
+    window.removeEventListener("pageshow", refreshDay);
     window.removeEventListener("fieldlens:records-changed", syncRecords);
   };
 }

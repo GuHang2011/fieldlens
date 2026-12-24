@@ -8,7 +8,7 @@
 
 拍照检测 · 界面换肤 · 区域复核 · 账号登录 · 巡检大屏 · 复核助手（可选平台 AI）
 
-[产品首页](https://guhang2011.github.io/fieldlens/?v=1.13.1) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.1#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
+[产品首页](https://guhang2011.github.io/fieldlens/?v=1.13.2) · [完整在线演示](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.2#demo) · [作品展示](https://guhang2011.github.io/cases/fieldlens/) · [界面设计](docs/PRODUCT_DESIGN.md) · [快速开始](#快速开始) · [YOLO 接入](#接入真实-yolo-检测) · [AI 平台接入](docs/AI_PLATFORM.md) · [来源与许可](docs/PROVENANCE.md)
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-526b40)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES_Modules-c4d58b)
@@ -16,9 +16,9 @@
 
 </div>
 
-[![禾镜 v1.13.0 产品首页](docs/screenshots/v1.13.0/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.13.1)
+[![禾镜 v1.13.0 产品首页](docs/screenshots/v1.13.0/home.webp)](https://guhang2011.github.io/fieldlens/?v=1.13.2)
 
-当前版本 [v1.13.1](docs/RELEASE_1.13.1.md)。[直接打开演示工作台](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.1#workspace)，放大叶片后点选检测结果，预览会移到对应区域。手机复核时，漏填的字段和提示会一起出现在屏幕上。
+当前版本 [v1.13.2](docs/RELEASE_1.13.2.md)。[打开演示工作台](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.2#workspace)，点选一条检测结果，再用图片下方的「上一处」「下一处」逐个核对。取消重新检测后，可以恢复同一张图片的上次结果。
 
 在首页点「换肤」，即可预览八套主题。查看[配色、手机界面及大屏图表](docs/RELEASE_1.13.0.md)。
 
@@ -31,7 +31,7 @@
 
 预置案例与固定标注，仅展示检测、缩放及复核流程。
 
-[![田野青绿主题下的检测工作台，放大两倍并选中第二个区域](docs/screenshots/v1.13.1/zoom.webp)](docs/screenshots/v1.13.1/zoom.webp)
+[![田野青绿主题下的检测工作台，放大两倍并选中第二个区域](docs/screenshots/v1.13.2/workspace.webp)](docs/screenshots/v1.13.2/workspace.webp)
 
 ### 检测记录
 
@@ -59,7 +59,7 @@
 
 本项目参考提供的作物病害检测项目的**业务场景**，重新实现前端与图片推理接口。v1.9.0 采用农业场景首页与简洁的业务布局，统一字号、表格、表单及多色状态。正文 16px、主要操作与表格 15px、辅助文字 14px，现有八套主题。宽屏显示图片、参数、结果三列；手机记录采用卡片，详情分为区域复核、样本信息、复查安排和 AI 辅助四个标签，保存区固定显示，横屏等矮视口改为弹窗整体滚动。样式独立实现，没有引入组件库。参考与验证见 [界面设计](docs/PRODUCT_DESIGN.md)。
 
-v1.12.0 可在[检测记录](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.1#history)对比同一地块的两次巡检。查看[对比界面、A4 报告和逐项测试结果](docs/RELEASE_1.12.0.md)。
+v1.12.0 可在[检测记录](https://guhang2011.github.io/fieldlens/?demo=1&v=1.13.2#history)对比同一地块的两次巡检。查看[对比界面、A4 报告和逐项测试结果](docs/RELEASE_1.12.0.md)。
 
 v1.11.0 可从工作台进入[今日待办](https://guhang2011.github.io/fieldlens/?demo=1&v=1.11.0#history?task=today)，点击复查日期调整安排。列表支持按复查原因、处理说明和区域备注查找记录。工作台和详情修改同一字段时，冲突提示会保留草稿并暂停覆盖。详见[复查与草稿保护](docs/RELEASE_1.11.0.md)。
 

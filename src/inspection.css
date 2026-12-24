@@ -17,11 +17,14 @@
 .region-map rect {
   fill: #409eff12;
   stroke: #337ecc;
-  stroke-width: 3;
+  stroke-width: 1.5px;
 }
 .region-map text {
   fill: #1c5e9f;
-  font: 24px sans-serif;
+  font: 600 14px sans-serif;
+  paint-order: stroke;
+  stroke: var(--ui-soft, #f5f7fa);
+  stroke-width: 3px;
 }
 .region-map figcaption {
   font-size: 12px;
@@ -185,9 +188,10 @@
   border-collapse: collapse;
   font-size: 14px;
 }
-.report-paper th:nth-child(1) { width: 23%; }
-.report-paper th:nth-child(2) { width: 15%; }
-.report-paper th:nth-child(3) { width: 27%; }
+.report-paper col:first-child { width: 23%; }
+.report-context { display: none; }
+.report-paper col:nth-child(2) { width: 15%; }
+.report-paper col:nth-child(3) { width: 27%; }
 .report-paper th,
 .report-paper td {
   white-space: normal;
@@ -228,7 +232,40 @@
   }
   .report-paper table { font-size: 13px; }
   .report-paper th, .report-paper td { padding: 6px 4px; }
-  .report-paper th:nth-child(2) { width: 20%; }
+  .report-paper col:nth-child(2) { width: 20%; }
+}
+@media screen and (max-width: 540px) {
+  .report-paper table, .report-paper tbody { display: block; }
+  .report-paper thead { display: none; }
+  .report-paper tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px solid #dcdfe6;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .report-paper tbody td {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .report-paper td:nth-child(2) {
+    white-space: nowrap;
+    text-align: right;
+  }
+  .report-paper td:nth-child(n+3), .report-paper td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .report-paper td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 13px;
+    color: var(--text-regular);
+  }
 }
 @media screen and (max-width: 650px) {
   .compare-selectors,
@@ -288,19 +325,22 @@
   .report-paper p { margin: 3pt 0; }
   .report-paper h2 { margin: 10pt 0 6pt; }
   .report-record {
-    padding: 8pt 0;
+    padding: 5pt 0;
     break-inside: avoid;
   }
   .report-record h3 { margin-bottom: 4pt; }
   .report-paper table { font-size: 9.5pt; }
   .report-paper th, .report-paper td {
-    padding: 4pt;
+    padding: 3pt 4pt;
     height: auto;
     line-height: 1.4;
   }
   .report-paper thead {
     display: table-header-group;
   }
+  /* Print the identity on every page of a long region table. */
+  .report-context { display: table-row; }
+  .report-context th { padding-block: 2pt; font-weight: 600; }
   .report-paper tr,
   .report-paper h2,
   .report-paper h3 {

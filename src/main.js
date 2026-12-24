@@ -119,6 +119,7 @@ const state = {
   resultModel: "",
   error: "",
   completed: false,
+  previousResult: null,
   selected: -1,
   zoom: 1,
   loading: false,
@@ -155,7 +156,7 @@ function shell() {
       <button data-view="about">${icon("info")}<span>项目说明</span></button>
     </nav>
     <a class="source-link" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">GitHub 仓库 ${icon("arrow")}</a>
-    <div class="sidebar-footer">FieldLens <span>v1.13.1</span></div>
+    <div class="sidebar-footer">FieldLens <span>v1.13.2</span></div>
   </aside>
   <div class="main-shell"><header class="topbar"><div class="breadcrumb" aria-label="当前位置"><span id="breadcrumb-group">检测管理</span><span aria-hidden="true">/</span><strong id="breadcrumb">图像检测</strong></div><div class="topbar-actions">${themeControl("ui-theme")}<button class="text-button" id="onboarding-open">操作引导</button>${demoActive ? '<span class="account-label demo-account-label">免登录演示</span>' : `<a class="account-label" href="#login">${escape(access.label())}</a>${access.user ? '<button class="text-button" id="logout">退出</button>' : '<a class="text-button" href="#login">登录</a>'}`} <span class="local-badge">${apiEnabled ? "本地运行" : "在线演示"}</span></div></header><main id="main"></main><footer class="page-footer">禾镜 FieldLens · 作物视觉巡检工作台</footer></div>
   <div id="toast" role="status" class="toast" hidden></div>`;
@@ -171,7 +172,10 @@ function shell() {
   app.querySelectorAll("[data-view]").forEach(
     (button) =>
       (button.onclick = () => {
+        if (location.hash === "#" + button.dataset.view) return;
         location.hash = button.dataset.view;
+        // Keep the menu, counters and address in sync within this click.
+        route();
       }),
   );
   const navigation = app.querySelector(".sidebar");
@@ -340,6 +344,12 @@ function renderWorkspace(main) {
   </section>
   <div class="workspace-grid"><section class="panel image-panel"><div class="panel-heading"><div><h2><span class="step-index">01</span> 检测图片</h2>${state.image ? `<span class="badge">${state.mode === "demo" ? "演示图片" : "已载入"}</span>` : ""}</div><label class="box-switch"><input type="checkbox" id="show-boxes" ${state.boxes ? "checked" : ""}/> 显示检测框</label></div>
   <div class="image-stage ${state.image ? "has-image" : "is-empty"}" id="dropzone">${state.image ? `<div class="image-wrap"><img id="specimen" src="${escape(state.image)}" alt="${escape(state.name)}"/><svg id="box-layer" aria-label="检测区域标注"></svg></div><div class="image-corner">${state.mode === "demo" ? "演示图片 · 预设标注" : "图片预览"}</div>` : `<button class="empty-upload" id="empty-upload" ${state.busy ? "disabled" : ""}>${icon("upload")}<strong>将图片拖到此处，或<span>点击上传</span></strong><span class="upload-hint">支持 JPG、PNG、WebP，单张不超过 10 MB</span></button>`}<div class="scan-line" ${state.busy ? "" : "hidden"}></div></div>
+  <div id="region-navigation" role="group" aria-label="逐个查看检测区域" hidden>
+    <button type="button" id="previous-region" class="text-button">上一处</button>
+    <output id="region-position"></output>
+    <button type="button" id="next-region" class="text-button">下一处</button>
+    <button type="button" id="back-to-results" class="text-button">返回结果</button>
+  </div>
   ${state.image ? `<div class="viewer-controls" aria-label="图片查看工具"><button class="button outlined" id="zoom-out" aria-label="缩小图片" ${state.zoom <= 0.5 ? "disabled" : ""}>−</button><output id="zoom-value">${Math.round(state.zoom * 100)}%</output><button class="button outlined" id="zoom-in" aria-label="放大图片" ${state.zoom >= 3 ? "disabled" : ""}>+</button><button class="text-button" id="zoom-fit">适应窗口</button><span>${state.width || "—"} × ${state.height || "—"} 像素</span><button class="text-button danger" id="reset-image" ${state.busy ? "disabled" : ""}>清除图片</button></div>` : ""}
   <div class="image-toolbar"><span id="file-name" title="${escape(state.name)}">${escape(state.name || "未选择图片")}</span><button class="button outlined" id="camera-open" ${state.busy || state.loading ? "disabled" : ""}>摄像头拍照</button><button class="button outlined" id="upload" ${state.busy ? "disabled" : ""}>${icon("upload")} ${state.image ? "更换图片" : "选择图片"}</button><input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden/></div>
   <details class="sample-details"><summary>样本信息 <span>编号、地块、批次与采集时间</span></summary>${sampleFields(state.sample, "workspace", state.history)}</details>
@@ -405,6 +415,7 @@ function renderWorkspace(main) {
     `${((state.threshold * 100 - 10) / 89) * 100}%`,
   );
   threshold.oninput = (event) => {
+    if (state.mode === "model") suspendResult();
     state.threshold = Number(event.target.value) / 100;
     threshold.style.setProperty(
       "--progress",
@@ -412,16 +423,13 @@ function renderWorkspace(main) {
     );
     document.querySelector("#threshold-output").textContent =
       `${event.target.value}%`;
-    if (state.mode === "model") {
-      state.completed = false;
-      state.detections = [];
-    }
     renderResults();
   };
   document.querySelector("#mode").onchange = (event) => {
     if (event.target.value === "demo") useSample();
     else {
       state.mode = "model";
+      state.previousResult = null;
       state.detections = [];
       state.completed = false;
       state.error = "";
@@ -517,6 +525,48 @@ function centerSelectedBox() {
   });
 }
 
+function updateRegionNavigation(count) {
+  const nav = document.querySelector("#region-navigation");
+  nav.hidden = !state.boxes || state.selected < 0 || state.selected >= count;
+  if (nav.hidden) return;
+  nav.querySelector("output").textContent = `${state.selected + 1} / ${count}`;
+  const previous = nav.querySelector("#previous-region");
+  const next = nav.querySelector("#next-region");
+  const focused = document.activeElement;
+  previous.disabled = state.selected === 0;
+  next.disabled = state.selected === count - 1;
+  if (focused === next && next.disabled) previous.focus({ preventScroll: true });
+  if (focused === previous && previous.disabled) next.focus({ preventScroll: true });
+  previous.onclick = () => selectRegion(state.selected - 1);
+  next.onclick = () => selectRegion(state.selected + 1);
+  nav.querySelector("#back-to-results").onclick = () => {
+    const row = document.querySelector(".result-row.selected");
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "center", behavior: "instant" });
+  };
+}
+
+function selectRegion(index, reveal = false) {
+  const rows = document.querySelectorAll(".result-row");
+  if (!rows[index]) return;
+  state.selected = index;
+  const boxes = document.querySelectorAll("#box-layer .detection-box");
+  rows.forEach((row, i) => {
+    row.classList.toggle("selected", i === index);
+    row.setAttribute("aria-pressed", String(i === index));
+    boxes[i]?.classList.toggle("selected", i === index);
+  });
+  updateRegionNavigation(rows.length);
+  if (!state.boxes) return;
+  centerSelectedBox();
+  if (reveal) {
+    const stage = document.querySelector("#dropzone");
+    const bounds = stage.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > innerHeight)
+      stage.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+}
+
 function serviceLabel() {
   if (!apiEnabled) return "在线演示，未连接模型服务";
   return {
@@ -532,6 +582,8 @@ function renderResults() {
   if (state.view !== "workspace") return;
   const focusedResult = document.activeElement?.dataset.result;
   const items = visibleDetections(state.detections, state.threshold);
+  const listScroll = document.querySelector(".result-list")?.scrollTop || 0;
+  if (state.selected >= items.length) state.selected = -1;
   document.querySelector("#result-count").textContent = state.completed
     ? `${items.length} 个区域`
     : "等待检测";
@@ -544,31 +596,42 @@ function renderResults() {
             // Relative boxes track the photo, while type stays in screen pixels.
             const [x1, y1, x2, y2] = item.box.map((v) => v * 100);
             const right = x1 > 50;
-            return `<g class="detection-box ${state.selected === i ? "selected" : ""}"><rect x="${x1}%" y="${y1}%" width="${x2 - x1}%" height="${y2 - y1}%"/><text x="${right ? x2 : x1}%" y="${y1}%" text-anchor="${right ? "end" : "start"}" dx="${right ? -3 : 3}" dy="${y1 < 20 ? 16 : -6}">${i + 1} / ${Math.round(item.confidence * 100)}%</text></g>`;
+            return `<g class="detection-box ${state.selected === i ? "selected" : ""}"><rect x="${x1}%" y="${y1}%" width="${x2 - x1}%" height="${y2 - y1}%"/><text x="${right ? x2 : x1}%" y="${y1}%" text-anchor="${right ? "end" : "start"}" dx="${right ? -3 : 3}" dy="${y1 < 20 ? 16 : -6}">${i + 1} / ${(item.confidence * 100).toFixed(1)}%</text></g>`;
           })
           .join("");
   document.querySelector("#results-body").innerHTML = items.length
     ? `<div class="result-table-heading"><span>序号</span><span>类别</span><span>置信度</span></div><div class="result-list">${items.map((item, i) => `<button class="result-row ${state.selected === i ? "selected" : ""}" data-result="${i}" aria-pressed="${state.selected === i}"><span class="result-number">${i + 1}</span><span class="result-label">${escape(item.label)}</span><strong>${(item.confidence * 100).toFixed(1)}%</strong></button>`).join("")}</div><p class="result-help">点击结果行可高亮对应区域。</p>`
-    : `<div class="empty-results">${icon("scan")}<strong>${state.completed ? "当前阈值下未检出区域" : "暂无检测结果"}</strong><p>${state.completed ? "未检出不代表健康，请结合实际复核。" : "上传图片后开始检测，或加载示例。"}</p></div>`;
-  document.querySelectorAll("[data-result]").forEach(
-    (button) =>
-      (button.onclick = () => {
-        state.selected = Number(button.dataset.result);
-        renderResults();
-        centerSelectedBox();
-      }),
-  );
+    : `<div class="empty-results">${icon("scan")}<strong>${state.busy ? "正在检测" : state.completed ? "当前阈值下未检出区域" : "暂无检测结果"}</strong>${emptyResultAction()}</div>`;
+  const restore = document.querySelector("#restore-result");
+  if (restore) restore.onclick = () => {
+    if (state.busy || state.loading || !state.previousResult) return;
+    Object.assign(state, state.previousResult, { previousResult: null, completed: true, error: "" });
+    render();
+    document.querySelector("#threshold").focus({ preventScroll: true });
+    toast("已恢复上次检测结果和阈值，未重新运行检测。");
+  };
+  const list = document.querySelector(".result-list");
+  if (list) {
+    list.scrollTop = listScroll;
+    list.onclick = (event) => {
+      const row = event.target.closest("[data-result]");
+      if (row) selectRegion(Number(row.dataset.result), event.detail > 0);
+    };
+    if (!state.boxes)
+      document.querySelector(".result-help").textContent = "勾选「显示检测框」后可查看对应区域。";
+  }
+  updateRegionNavigation(items.length);
   if (focusedResult !== undefined) {
     [...document.querySelectorAll("[data-result]")]
       .find((button) => button.dataset.result === focusedResult)
       ?.focus({ preventScroll: true });
   }
   document.querySelector("#export").disabled = !state.completed || state.busy;
-  const saved = state.resultId
+  const saved = state.completed && state.resultId
     ? state.history.find((r) => r.id === currentRecord().id)
     : null;
-  const conflicted = state.workspaceConflicts.includes(currentRecord().id) ||
-    !!saved && !matchesWorkspaceResult(saved);
+  const conflicted = state.completed && (state.workspaceConflicts.includes(currentRecord().id) ||
+    !!saved && !matchesWorkspaceResult(saved));
   document.querySelector("#save").disabled =
     !state.completed || state.busy || conflicted || !!(saved && sameWorkspaceFields(saved));
   document.querySelector("#save").textContent = saved
@@ -619,6 +682,28 @@ function renderResults() {
     : "";
 }
 
+function emptyResultAction() {
+  if (state.busy) return "<p>请等待本次检测完成。</p>";
+  if (state.completed) return "<p>未检出不代表健康，请结合实际复核。</p>";
+  if (state.previousResult) {
+    const threshold = Math.round(state.previousResult.threshold * 100);
+    return `<p>可重新检测，或恢复同一张图片的上次结果。</p>
+      <button class="button outlined" id="restore-result" ${state.loading ? "disabled" : ""}>恢复上次结果（阈值 ${threshold}%）</button>`;
+  }
+  return state.file ? "<p>确认参数后开始检测。</p>" : "<p>上传图片后开始检测，或加载示例。</p>";
+}
+
+// Keep the last successful result in memory until this photo is replaced or
+// a new run succeeds. Notes, sample fields and conflict state remain live.
+function suspendResult() {
+  if (!state.completed) return;
+  const { detections, threshold, selected } = state;
+  state.previousResult = { detections, threshold, selected };
+  state.completed = false;
+  state.detections = [];
+  state.selected = -1;
+}
+
 function useSample() {
   if (state.busy) return;
   loadSample();
@@ -648,6 +733,7 @@ function loadSample() {
     workspaceConflicts: [],
     resultAt: new Date().toISOString(),
     detections: [...DEMO_DETECTIONS],
+    previousResult: null,
     completed: true,
     error: "",
     selected: -1,
@@ -671,6 +757,7 @@ function clearImage(renderView = true) {
     sample: newSample(),
     sampleDraft: null,
     detections: [],
+    previousResult: null,
     completed: false,
     loading: false,
     zoom: 1,
@@ -787,6 +874,7 @@ async function acceptFile(file) {
       name: file.name,
       mode: "model",
       detections: [],
+      previousResult: null,
       completed: false,
       error: "",
       selected: -1,
@@ -878,8 +966,7 @@ async function detect() {
   const requestedModel = state.model;
   state.busy = true;
   state.error = "";
-  state.detections = [];
-  state.completed = false;
+  suspendResult();
   render();
   try {
     if (state.mode === "demo") {
@@ -926,6 +1013,7 @@ async function detect() {
           : null;
     }
     state.completed = true;
+    state.previousResult = null;
     state.resultId = crypto.randomUUID();
     state.workspaceConflicts = [];
     state.resultAt = new Date().toISOString();
@@ -1124,7 +1212,7 @@ $env:FIELDLENS_MODEL = 'D:\models\crop-detect.pt'
 
 function renderAbout(main) {
   main.innerHTML = `<section class="page-heading"><div><h1>项目说明</h1><p>功能说明、运行方式与开源许可。</p></div></section>
-  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.13.1</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
+  <section class="panel about-panel"><div class="panel-heading"><h2>禾镜 FieldLens</h2><span class="badge">v1.13.2</span></div><div class="about-body"><p>作物图像检测工具，支持图片缩放、YOLO 检测、逐区域人工复核、记录对比、巡检报告和可选的平台 AI 辅助。</p><dl class="description-list"><dt>界面</dt><dd>首页介绍巡检流程，工作台集中处理图片、结果与记录。支持浅色、青绿、深色、暖砂及跟随系统换肤；手机可拍照、查记录和处理复查待办。</dd><dt>在线演示</dt><dd>示例图片和标注均为预设数据。上传自己的图片可预览，真实识别需本地运行。</dd><dt>本地检测</dt><dd>启动 Python 服务并配置授权 YOLO 目标检测权重。支持的作物和病害类别取决于模型。</dd><dt>检测记录</dt><dd>最多保留 30 条，满额后停止新增；支持备份恢复、样本批次、复查待办、搜索筛选和单条删除；只存储在当前浏览器，不保存图片、不跨设备同步。</dd><dt>当前范围</dt><dd>支持单张图片或拍照检测、人工复核、记录对比和报告导出。可用巡检大屏展示进度，或通过复核助手查操作、整理记录。真实账号由管理员开通；暂不支持连续视频检测。</dd><dt>开源许可</dt><dd>AGPL-3.0-only。依赖和模型按各自许可使用；未打包参考项目授权不明的代码、数据和权重。</dd></dl><div class="about-links"><a class="button primary" href="https://github.com/GuHang2011/fieldlens" target="_blank" rel="noopener">查看源码</a><a class="button outlined" href="https://github.com/GuHang2011/fieldlens/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">部署文档</a></div></div></section>`;
 }
 
 let toastTimer;
@@ -1189,7 +1277,9 @@ function route() {
   if (document.querySelector("#main")) render();
   if (homeTransition) window.scrollTo(0, 0);
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => {
+  if (location.pathname + location.search + location.hash !== previousUrl) route();
+});
 window.addEventListener("popstate", () => {
   const requestedDemo =
     !apiEnabled && new URLSearchParams(location.search).get("demo") === "1";
@@ -1204,6 +1294,7 @@ window.addEventListener("beforeunload", (event) => {
   }
 });
 setInterval(updateWorkspaceOverview, 30000);
+window.addEventListener("pageshow", updateWorkspaceOverview);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateWorkspaceOverview();
 });

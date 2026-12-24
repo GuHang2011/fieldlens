@@ -570,8 +570,70 @@
     padding-top: 16px;
   }
   .guide-highlight {
-    outline: 3px solid #409eff !important;
-    outline-offset: 5px;
+    outline: 3px solid var(--primary) !important;
+    outline-offset: 3px;
+  }
+  .onboarding-dialog.guide-compact[open] {
+    z-index: 10;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    padding: 10px 14px;
+    width: min(360px, calc(100vw - 24px));
+    right: 12px;
+    bottom: 12px;
+    color: var(--text-primary);
+    background: var(--ui-surface);
+  }
+  .guide-compact.guide-at-top[open] {
+    top: 12px;
+    bottom: auto;
+  }
+  .guide-compact :is(.guide-progress, h2, p) {
+    display: none;
+  }
+  .guide-compact .onboarding-head {
+    grid-column: 1 / -1;
+    color: var(--text-regular);
+    font-size: 14px;
+  }
+  .guide-compact .onboarding-footer {
+    justify-content: end;
+    gap: 6px;
+    border: 0;
+    padding: 0;
+  }
+  .guide-compact .button {
+    margin: 0;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  @media (max-height: 480px) {
+    .onboarding-dialog[open]:not(.guide-compact) {
+      display: grid;
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+      inset: auto 12px 12px auto;
+      max-height: calc(100dvh - 24px);
+      padding: 10px 16px;
+    }
+    .onboarding-dialog .guide-progress {
+      margin: 6px 0 10px;
+    }
+    .onboarding-dialog h2 {
+      margin-bottom: 6px;
+    }
+    dialog.onboarding-dialog p {
+      margin: 0;
+      line-height: 1.5;
+      overflow-y: auto;
+    }
+    .onboarding-dialog:not(.guide-compact) > .button {
+      justify-self: start;
+      margin: 6px 0;
+    }
+    .onboarding-footer {
+      padding-top: 6px;
+    }
   }
   @media (min-width: 1800px) {
     .screen-grid {

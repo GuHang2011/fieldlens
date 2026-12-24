@@ -13,7 +13,13 @@ const source = (r) =>
   r.mode === "demo" ? "预设演示（非模型推理）" : "模型推理";
 
 export function regionDiagram(record) {
-  return `<figure class="region-map"><svg viewBox="0 0 1000 650" role="img" aria-label="检测区域位置示意，非原图">${record.detections.map((d, i) => `<rect x="${d.box[0] * 1000}" y="${d.box[1] * 650}" width="${(d.box[2] - d.box[0]) * 1000}" height="${(d.box[3] - d.box[1]) * 650}"/><text x="${d.box[0] * 1000 + 6}" y="${d.box[1] * 650 + 26}">${i + 1}</text>`).join("")}</svg><figcaption>位置示意 · 非原图 · 共 ${record.detections.length} 个原始区域</figcaption></figure>`;
+  const regions = record.detections.map(({ box }, i) => {
+    const [left, top, right, bottom] = box.map(v => v * 100);
+    // Anchor labels towards the map interior, even for tiny regions at an edge.
+    const end = left > 50;
+    return `<rect x="${left}%" y="${top}%" width="${right - left}%" height="${bottom - top}%"/><text x="${end ? right : left}%" y="${top}%" text-anchor="${end ? "end" : "start"}" dx="${end ? -3 : 3}" dy="${top > 75 ? -4 : 15}">${i + 1}</text>`;
+  });
+  return `<figure class="region-map"><svg role="img" aria-label="检测区域位置示意，非原图">${regions.join("")}</svg><figcaption>位置示意 · 非原图 · 共 ${regions.length} 个原始区域</figcaption></figure>`;
 }
 
 export function regionEditor(record) {
@@ -158,13 +164,16 @@ export function reportHTML(records) {
         ? `<section class="report-group"><h2>${title} · ${items.length} 条</h2>${items
             .map((r) => {
               const keys = regionKeys(r.detections);
-              return `<article class="report-record"><h3>${esc([r.sample?.code, r.name].filter(Boolean).join(" · "))}</h3>${summary(r, true)}<table><thead><tr><th>区域 / 类别</th><th>置信度</th><th>坐标</th><th>人工意见 / 说明</th></tr></thead><tbody>${
+              return `<article class="report-record"><h3>${esc([r.sample?.code, r.name].filter(Boolean).join(" · "))}</h3>${summary(r, true)}<table><colgroup><col/><col/><col/><col/></colgroup><thead>
+                <tr class="report-context"><th colspan="4">${source(r)} · 记录 ID ${esc(r.id)}</th></tr>
+                <tr><th>区域 / 类别</th><th>置信度</th><th>坐标</th><th>人工意见 / 说明</th></tr>
+              </thead><tbody>${
                 r.detections
                   .map((d, i) => {
                     const review = r.regionReviews?.find(
                       (v) => v.key === keys[i],
                     );
-                    return `<tr><td>#${i + 1} ${esc(d.label)}</td><td>${(d.confidence * 100).toFixed(1)}%</td><td>${d.box.map((v) => v.toFixed(3)).join(", ")}</td><td class="report-region-review">${REVIEW_LABELS[review?.status || "pending"]}<br/>${esc(review?.note || "")}</td></tr>`;
+                    return `<tr><td data-label="区域 / 类别">#${i + 1} ${esc(d.label)}</td><td data-label="置信度">${(d.confidence * 100).toFixed(1)}%</td><td data-label="坐标">${d.box.map((v) => v.toFixed(3)).join(", ")}</td><td class="report-region-review" data-label="人工意见 / 说明">${REVIEW_LABELS[review?.status || "pending"]}<br/>${esc(review?.note || "")}</td></tr>`;
                   })
                   .join("") ||
                 '<tr><td colspan="4">该阈值下未检出区域，不能据此判断作物健康。</td></tr>'
